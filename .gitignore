@@ -1,0 +1,15 @@
+# Data (raw files are 0.6-1.8 GB; processed files are rebuilt by scripts/)
+data/
+
+# Jupyter / Python
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+
+# Environment / OS
+.env
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+desktop.ini
