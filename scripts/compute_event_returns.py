@@ -64,8 +64,13 @@ TICKERS = [
 ]
 # Price file to use when it differs from the ticker:
 #   nvda.csv is lower-case in the zip; GOOGL.csv stops in 2020-04 so the
-#   near-identical GOOG class is used; META has no file, FB runs to 2020-07.
-PRICE_FILE = {"NVDA": "nvda", "GOOGL": "GOOG", "META": "FB"}
+#   near-identical GOOG class is used.
+PRICE_FILE = {"NVDA": "nvda", "GOOGL": "GOOG"}
+
+# Tickers whose FNSPID file is missing or ends early (CSCO 2020-04,
+# BAC 2020-07, META none) use Yahoo prices from
+# scripts/fetch_supplementary_prices.py for the whole period.
+SUPPLEMENTARY_DIR = RAW_DIR / "supplementary_prices"
 
 ANALYSIS_START = pd.Timestamp("2018-01-01")
 ANALYSIS_END = pd.Timestamp("2023-12-31")
@@ -150,16 +155,27 @@ def repair_stitch(prices):
     return prices, split, div_factor
 
 
+def price_source(ticker):
+    supp = SUPPLEMENTARY_DIR / f"{ticker}.csv"
+    return ("yahoo", supp) if supp.exists() else ("fnspid", PRICE_FILE.get(ticker, ticker))
+
+
 def load_prices(ticker, zf):
-    name = f"full_history/{PRICE_FILE.get(ticker, ticker)}.csv"
-    prices = pd.read_csv(zf.open(name))
+    kind, where = price_source(ticker)
+    if kind == "yahoo":
+        prices = pd.read_csv(where)
+    else:
+        prices = pd.read_csv(zf.open(f"full_history/{where}.csv"))
     prices["date"] = pd.to_datetime(prices["date"])
     prices = (
         prices.sort_values("date")
               .drop_duplicates(subset="date")
               .reset_index(drop=True)
     )
-    prices, split, div = repair_stitch(prices)
+    if kind == "yahoo":
+        split, div = 1, 1.0             # single adjustment basis, no join
+    else:
+        prices, split, div = repair_stitch(prices)
     prices["ret"] = prices["adj close"].pct_change(fill_method=None)
     bad = pd.to_datetime(BAD_RETURN_DATES.get(ticker, []))
     prices.loc[prices["date"].isin(bad), "ret"] = np.nan
@@ -268,7 +284,12 @@ def event_returns_for_ticker(ticker, d, ticker_news):
 
 
 def daily_ar_for_ticker(ticker, d, has_news):
-    """AR for every trading day, coefficients through t + EST_END."""
+    """AR for every trading day, coefficients through t + EST_END.
+
+    in_coverage: the ticker has at least one headline in that calendar
+    month. FNSPID's collection has holes (per-ticker caps, a batch that
+    stops in mid-2020), so a day outside coverage is unobserved, not quiet.
+    """
     n = len(d)
     t = np.arange(n)
     coef = t + EST_END
@@ -282,6 +303,10 @@ def daily_ar_for_ticker(ticker, d, has_news):
     })
     out["ar"] = d.loc[t[ok], "excess"].to_numpy() - predicted_excess(d, coef[ok], t[ok])
     out["sigma"] = d.loc[coef[ok], "sigma"].to_numpy()
+
+    month = out["date"].dt.to_period("M")
+    news_months = set(month[out["has_news"]])
+    out["in_coverage"] = month.isin(news_months)
     return out
 
 
@@ -307,7 +332,8 @@ def main():
             all_daily.append(daily_ar_for_ticker(ticker, d, has_news))
             log.append({
                 "ticker": ticker,
-                "price_file": PRICE_FILE.get(ticker, ticker),
+                "price_source": "{}:{}".format(*price_source(ticker)).replace(
+                    str(SUPPLEMENTARY_DIR), "supp"),
                 "prices_to": d["date"].max().date(),
                 "stitch_split": split,
                 "stitch_div": round(div, 3),

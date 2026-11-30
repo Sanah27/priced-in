@@ -1,11 +1,19 @@
 """
-Stream the full FNSPID Nasdaq news CSV (~23 GB) from Hugging Face and keep
-only the headlines needed for the event study. Nothing large touches disk:
-the CSV is read over HTTP in blocks and filtered chunk by chunk.
+Stream FNSPID news CSVs from Hugging Face and keep only the headlines needed
+for the event study. Nothing large touches disk: each CSV is read over HTTP
+in blocks and filtered chunk by chunk.
 
-Output: data/processed/news_2017_2023.parquet
-    columns: Date (UTC), Article_title, Stock_symbol, Original_symbol,
-             Url, Publisher, Text_snippet
+Sources (FNSPID ships two news files):
+    nasdaq    Stock_news/nasdaq_exteral_data.csv  ~23 GB, Nasdaq.com articles,
+              date-only timestamps, full article text
+    external  Stock_news/All_external.csv         ~5.7 GB, mostly Benzinga,
+              real timestamps, headlines only
+
+Outputs (data/processed/):
+    news_nasdaq_2017_2023.parquet, news_external_2017_2023.parquet
+        columns: Date (UTC), Article_title, Stock_symbol, Original_symbol,
+                 Url, Publisher, Text_snippet, Source
+    news_2017_2023.parquet   (--combine) both sources, de-duplicated
 
 2017 is included as a look-back buffer (so early-2018 days can be classed
 as news / no-news); the analysis period itself is 2018-2023.
@@ -17,9 +25,12 @@ Text_snippet is the first 500 characters of the article body, falling back
 to the LSA summary when the body is missing.
 
 Usage:
-    python scripts/build_news_dataset.py
+    python scripts/build_news_dataset.py --source nasdaq
+    python scripts/build_news_dataset.py --source external
+    python scripts/build_news_dataset.py --combine
 """
 
+import argparse
 import io
 import sys
 import time
@@ -30,10 +41,16 @@ from huggingface_hub import HfFileSystem
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
-OUT_PATH = PROCESSED_DIR / "news_2017_2023.parquet"
-PARTIAL_PATH = PROCESSED_DIR / "news_2017_2023.partial.parquet"
+COMBINED_PATH = PROCESSED_DIR / "news_2017_2023.parquet"
 
-HF_PATH = "datasets/Zihan1004/FNSPID/Stock_news/nasdaq_exteral_data.csv"
+HF_PATHS = {
+    "nasdaq": "datasets/Zihan1004/FNSPID/Stock_news/nasdaq_exteral_data.csv",
+    "external": "datasets/Zihan1004/FNSPID/Stock_news/All_external.csv",
+}
+
+
+def out_path(source):
+    return PROCESSED_DIR / f"news_{source}_2017_2023.parquet"
 
 TICKERS = [
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL",
@@ -58,7 +75,7 @@ READ_COLUMNS = [
 ]
 OUT_COLUMNS = [
     "Date", "Article_title", "Stock_symbol", "Original_symbol",
-    "Url", "Publisher", "Text_snippet",
+    "Url", "Publisher", "Text_snippet", "Source",
 ]
 CHUNKSIZE = 200_000
 BLOCK_SIZE = 64 * 2**20          # HTTP read size
@@ -134,13 +151,16 @@ def clean(df):
     )
 
 
-def main():
+def stream(source):
+    hf_path = HF_PATHS[source]
+    OUT_PATH = out_path(source)
+    PARTIAL_PATH = OUT_PATH.with_suffix(".partial.parquet")
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     wanted = set(TICKERS) | set(ALIAS_MAP)
 
-    raw = ResumableHFReader(HfFileSystem(), HF_PATH)
+    raw = ResumableHFReader(HfFileSystem(), hf_path)
     total = raw.size
-    log(f"streaming {HF_PATH} ({total / 1e9:.2f} GB)")
+    log(f"streaming {hf_path} ({total / 1e9:.2f} GB)")
     stream = io.BufferedReader(raw, buffer_size=8 * 2**20)
 
     reader = pd.read_csv(
@@ -170,6 +190,7 @@ def main():
                 chunk = add_snippet(chunk).assign(
                     Original_symbol=chunk["Stock_symbol"],
                     Stock_symbol=chunk["Stock_symbol"].replace(ALIAS_MAP),
+                    Source=source,
                 )[OUT_COLUMNS]
                 kept.append(chunk)
 
@@ -205,6 +226,53 @@ def main():
     aliased = main_news[main_news["Stock_symbol"].isin(set(ALIAS_MAP.values()))]
     print(aliased.groupby(["Stock_symbol", "Original_symbol"]).size().to_string())
     print("\nText_snippet coverage:", f"{main_news['Text_snippet'].notna().mean():.1%}")
+
+
+def combine():
+    """Merge both sources; a headline in both is kept once.
+
+    Duplicate key: ticker + UTC date + title normalised to lower-case
+    alphanumerics. The external row is preferred (real timestamp); its
+    missing Text_snippet is filled from the Nasdaq copy.
+    """
+    parts = [pd.read_parquet(out_path(s)) for s in ["external", "nasdaq"]]
+    news = pd.concat(parts, ignore_index=True)
+    news["_key"] = (
+        news["Stock_symbol"] + "|"
+        + news["Date"].dt.strftime("%Y-%m-%d") + "|"
+        + news["Article_title"].str.lower().str.replace(r"[^a-z0-9]", "", regex=True)
+    )
+    in_both = news.groupby("_key")["Source"].transform("nunique") > 1
+    snippet = news.groupby("_key")["Text_snippet"].transform("first")
+
+    news = news.assign(
+        Text_snippet=snippet,
+        Source=news["Source"].where(~in_both, "both"),
+    )
+    # external rows come first in the concat, so keep="first" prefers them
+    combined = (
+        news.drop_duplicates(subset="_key", keep="first")
+            .drop(columns="_key")
+            .sort_values(["Date", "Stock_symbol"])
+            .reset_index(drop=True)
+    )
+    combined.to_parquet(COMBINED_PATH, index=False)
+
+    log(f"wrote {COMBINED_PATH} | shape {combined.shape} | "
+        f"{COMBINED_PATH.stat().st_size / 1e6:.1f} MB")
+    print(combined.groupby("Source").size().to_string())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--source", choices=sorted(HF_PATHS))
+    g.add_argument("--combine", action="store_true")
+    args = ap.parse_args()
+    if args.combine:
+        combine()
+    else:
+        stream(args.source)
 
 
 if __name__ == "__main__":

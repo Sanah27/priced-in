@@ -37,21 +37,32 @@ Coefficients come from a 252-day rolling OLS (`statsmodels.RollingOLS`) computed
 - **Missing or short price files:**
   - NVDA is stored as `nvda.csv`.
   - GOOGL uses GOOG prices, because the GOOGL file stops in April 2020.
-  - META uses FB prices, which end in July 2020.
-  - CSCO prices end in April 2020 and BAC in July 2020, so news after those dates is dropped.
+  - CSCO's FNSPID file ends in April 2020, BAC's in July 2020, and META has none. These three use Yahoo Finance prices for the whole period (`scripts/fetch_supplementary_prices.py`). Over 1,300+ overlapping days their daily returns match FNSPID's (correlation 1.000).
+
+### News-coverage gaps
+
+FNSPID's news collection has holes that no other file in the dataset fills:
+
+- **Per-ticker cap.** Each ticker has roughly 10k headlines, counted back from the newest. Heavily covered stocks reach the cap quickly, so AAPL, MSFT and AMZN only go back to 2020–2022, while COST, GS and CVX cover all of 2017–2023.
+- **Mid-2020 cutoff.** JPM, BAC, JNJ, PFE, CSCO and META come from a batch that stops in June 2020.
+- **No help from the second file.** FNSPID's other news file, `All_external.csv`, turns out to be that same batch: 18,197 of its 18,206 matching headlines are already in the Nasdaq file.
+
+To handle this, `in_coverage` marks the months in which a ticker has any headlines. A day outside coverage is unobserved, not quiet, so quiet-day baselines only use covered months.
 
 ## First look
 
-Across 2018–2023 there are 16,453 ticker news days and 11,007 no-news days.
+The sample is 2018–2023, counting only months where the ticker has news coverage. That gives 16,494 news days and 2,285 quiet days.
 
-| | No news | News |
+| | Quiet days | News days |
 |---|---:|---:|
-| Mean \|AR\| | 0.96% | 1.12% |
-| Std. dev. of AR | 1.49% | 1.79% |
+| Mean \|AR\| | 0.73% | 1.12% |
+| Std. dev. of AR | 1.03% | 1.79% |
 
-News days carry about 44% more abnormal-return variance. The average AR on news days is close to zero, as you'd expect before headlines are classed as good or bad news. Day −1 moves about as much as day 0, which fits date-only timestamps.
+The typical abnormal move on a news day is about 50% larger than on a quiet day, and 18 of the 20 tickers show the same pattern individually. The exceptions are AAPL and JPM, which each have only about 30 quiet days in coverage.
 
-News coverage is uneven: some tickers have news on nearly every trading day, while others have only a few years of coverage. So the no-news group isn't a random sample yet, and this comparison should be repeated within each ticker.
+Before the coverage fix, the gap looked much smaller (0.96% against 1.12%), because 11,000+ uncollected days were being counted as quiet.
+
+The average AR on news days is close to zero, as you'd expect before headlines are classed as good or bad news. Day −1 moves about as much as day 0, which fits date-only timestamps.
 
 **Example.** AAPL, event date 15 Dec 2023:
 
@@ -80,6 +91,7 @@ The analysis covers 2018–2023. Headlines from 2017 are kept only as a look-bac
 |---|---|
 | [FNSPID](https://huggingface.co/datasets/Zihan1004/FNSPID) (Dong, Fan & Peng, 2024) | Daily prices (`Stock_price/full_history.zip`) and Nasdaq news headlines (`Stock_news/nasdaq_exteral_data.csv`) |
 | [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) | Daily Fama–French 3 factors and risk-free rate |
+| Yahoo Finance (public chart endpoint) | Daily prices for CSCO, BAC and META, where FNSPID's files are missing or end early |
 
 The data files are not included in this repo.
 
@@ -90,13 +102,17 @@ The data files are not included in this repo.
 ```
 ├── 01_data_and_eda.ipynb          # prices, FF3 factors, event-study functions, news EDA
 ├── scripts/
-│   ├── build_news_dataset.py      # streams + filters the 23 GB FNSPID news CSV
+│   ├── build_news_dataset.py      # streams + filters FNSPID news CSVs, merges sources
+│   ├── fetch_supplementary_prices.py  # Yahoo prices for CSCO, BAC, META
 │   └── compute_event_returns.py   # headline -> trading day, FF3 abnormal returns
 └── data/                          # not tracked
     ├── raw/Stock_price/full_history.zip
+    ├── raw/supplementary_prices/  # CSCO.csv, BAC.csv, META.csv
     ├── raw/ff3_daily.csv          # cached on first run
     └── processed/
-        ├── news_2017_2023.parquet
+        ├── news_nasdaq_2017_2023.parquet   # per-source extracts
+        ├── news_external_2017_2023.parquet
+        ├── news_2017_2023.parquet          # combined, de-duplicated
         ├── event_returns.parquet           # one row per (ticker, news day)
         ├── headline_returns.parquet        # one row per headline
         └── daily_abnormal_returns.parquet  # every trading day, has_news flag
@@ -117,13 +133,25 @@ huggingface-cli download Zihan1004/FNSPID Stock_price/full_history.zip \
     --repo-type dataset --local-dir data/raw
 ```
 
-**2. News headlines.** Build the filtered news file:
+**2. News headlines.** Build the filtered news files:
 
 ```bash
-python scripts/build_news_dataset.py
+python scripts/build_news_dataset.py --source nasdaq     # 23 GB, ~30-45 min
+python scripts/build_news_dataset.py --source external   # 5.7 GB, ~15 min
+python scripts/build_news_dataset.py --combine
 ```
 
-The script streams the full 23 GB news CSV over HTTP and keeps only the 20 tickers for 2017–2023. It saves date, title, ticker (plus `Original_symbol`), URL, publisher and `Text_snippet`, which is the first 500 characters of the article, ready for later sentiment work. The output is a small parquet file in `data/processed/`, and the raw CSV is never written to disk. A dropped connection resumes from the same byte. A full pass takes about 30 minutes at ~13 MB/s.
+The script streams each news CSV over HTTP and keeps only the 20 tickers for 2017–2023. It saves date, title, ticker (plus `Original_symbol`), URL, publisher, `Source` and `Text_snippet`, which is the first 500 characters of the article, ready for later sentiment work. The outputs are small parquet files in `data/processed/`, and the raw CSVs are never written to disk. A dropped connection resumes from the same byte.
+
+`--combine` merges the two sources and keeps one copy of each headline. The external file adds almost nothing at present, so this step is mainly for completeness.
+
+**Extra prices.** Download them with:
+
+```bash
+python scripts/fetch_supplementary_prices.py
+```
+
+This gets CSCO, BAC and META prices from Yahoo and checks them against FNSPID before saving.
 
 **3. Abnormal returns.** Compute them with:
 
@@ -142,7 +170,9 @@ This takes about 1.5 minutes. On its first run it downloads the Fama–French fa
 - [x] Full-coverage news extraction pipeline
 - [x] Map headline dates to trading days (date-only timestamps; weekend and holiday news rolls forward)
 - [x] Compute AR / CAR for every headline, plus a daily no-news baseline
-- [ ] Compare news and quiet days within each ticker and year (coverage is uneven)
+- [x] Fill price gaps (CSCO, BAC, META) and flag news-coverage holes (`in_coverage`)
+- [x] Compare news and quiet days within each ticker (covered months only)
+- [ ] Fill news-coverage holes from a non-FNSPID source (AAPL/MSFT/AMZN pre-2022; JPM, BAC, JNJ, PFE, CSCO, META after mid-2020)
 - [ ] Sign the news (headline sentiment) and test directional ARs
 - [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher or headline type?
 
