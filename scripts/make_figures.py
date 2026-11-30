@@ -59,8 +59,7 @@ TEXT_2 = "#666666"
 GRID = "#e6e6e6"
 NO_DATA = "#eeeeee"
 SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
-UNRELIABLE_QUIET = 50       # fewer quiet days than this is flagged as unreliable
-UNRELIABLE_COS = 5          # periods/years: fewer companies in the average is flagged
+UNRELIABLE_QUIET = 50       # by-company: fewer quiet days than this is flagged
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
@@ -423,14 +422,13 @@ def fig_periods_years():
         res = pd.DataFrame(res, columns=["group", "ratio", "lo", "hi", "cos", "n_quiet"])
         out[kind] = res
         x = np.arange(len(res))
-        weak = ((res["cos"] < UNRELIABLE_COS) | (res["n_quiet"] < UNRELIABLE_QUIET)).to_numpy()
-        res["unreliable"] = weak
+        weak = ((res["lo"] <= 1) & (res["hi"] >= 1)).to_numpy()
+        res["ci_includes_1"] = weak
         ax.bar(x[~weak], res.loc[~weak, "ratio"], width=0.6, color=NEWS,
-               label="Reliable")
+               label="95% interval excludes 1")
         ax.bar(x[weak], res.loc[weak, "ratio"], width=0.6, color="white",
                edgecolor=NEWS, hatch="////", lw=1,
-               label=f"Fewer than {UNRELIABLE_COS} companies or {UNRELIABLE_QUIET} "
-                     "quiet days: unreliable")
+               label="95% interval includes 1: no clear difference")
         ax.errorbar(x, res["ratio"], yerr=[res["ratio"] - res["lo"], res["hi"] - res["ratio"]],
                     fmt="none", ecolor=TEXT, elinewidth=1.2, capsize=4)
         ax.axhline(1, color=TEXT, lw=1)
@@ -441,7 +439,7 @@ def fig_periods_years():
         ax.set_title("By period" if kind == "period" else "By calendar year",
                      fontsize=10, pad=6)
     handles, labels = axes[1].get_legend_handles_labels()
-    if not any("unreliable" in l for l in labels):
+    if len(labels) < 2:
         handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.06, -0.08), ncol=2,
                frameon=False)
