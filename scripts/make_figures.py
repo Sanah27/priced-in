@@ -8,6 +8,8 @@ Make the project's figures (PNG, dpi=200) in figures/.
     news_vs_quiet.png     distribution of day-0 AR, news vs quiet days
     by_company.png        news-to-quiet ratio per ticker
     periods_years.png     news-to-quiet ratio by period and calendar year
+    sentiment.png         cumulative AR by news tone; day-0 AR by score quintile
+                          (needs score_sentiment.py output; skipped otherwise)
 
 Reads the processed data (read only); run compute_event_returns.py first.
 
@@ -59,7 +61,11 @@ TEXT_2 = "#666666"
 GRID = "#e6e6e6"
 NO_DATA = "#eeeeee"
 SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
-UNRELIABLE_QUIET = 50       # by-company: fewer quiet days than this is flagged
+# tone (diverging pair: blue <-> red, gray midpoint)
+POS = "#257de0"
+NEG = "#ec4647"
+NEUTRAL = "#8a8a8a"
+UNRELIABLE_QUIET = 50      # by-company: fewer quiet days than this is flagged
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
@@ -455,6 +461,85 @@ def fig_periods_years():
     return out
 
 
+# ---------------------------------------------------------------------------
+# 8. sentiment: good vs bad news
+# ---------------------------------------------------------------------------
+
+def fig_sentiment():
+    """Cumulative AR by tone of the news day, and day-0 AR by score quintile."""
+    sent_dir = cer.PROCESSED_DIR / "sentiment"
+    ev = pd.read_parquet(cer.PROCESSED_DIR / "event_returns.parquet")
+    ev = ev[ev["in_sample"] & ev["ar_0"].notna()]
+    se = pd.read_parquet(sent_dir / "event_sentiment.parquet").drop(columns="in_sample")
+    df = ev.merge(se, on=["ticker", "event_date"], how="inner", validate="1:1")
+    df["tone"] = np.select([df["net_tone"] > 0, df["net_tone"] < 0],
+                           ["positive", "negative"], "neutral")
+
+    offsets = list(cer.EVENT_OFFSETS)
+    cols = [f"ar_{cer.off(h)}" for h in offsets]
+    tones = [("positive", POS, "Positive news days"),
+             ("neutral", NEUTRAL, "Neutral news days"),
+             ("negative", NEG, "Negative news days")]
+
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(12, 5),
+                                 gridspec_kw={"width_ratios": [6, 4]})
+
+    # left: cumulative AR from day -1, starting at 0 the day before
+    x = [offsets[0] - 1] + offsets
+    out = {}
+    for tone, color, name in tones:
+        g = df.loc[df["tone"] == tone, cols].dropna() * 100
+        cum = g.cumsum(axis=1)
+        m = np.r_[0, cum.mean().to_numpy()]
+        ci = np.r_[0, 1.96 * cum.std().to_numpy() / np.sqrt(len(cum))]
+        out[tone] = m
+        ax.fill_between(x, m - ci, m + ci, color=color, alpha=0.15, lw=0)
+        ax.plot(x, m, "o-", color=color, lw=2, ms=6, mec="white", mew=1.5)
+        # neutral ends near 0: lift its label off the zero line
+        ax.text(x[-1] + 0.15, m[-1] + (0.06 if tone == "neutral" else 0),
+                f"{name}\n{m[-1]:+.2f}%  (n = {len(cum):,})",
+                va="center", fontsize=8.5, color=TEXT)
+    ax.axhline(0, color=TEXT, lw=1)
+    ax.axvspan(-0.5, 0.5, color=GRID, alpha=0.6, lw=0, zorder=0)
+    ax.set_xticks(x, ["start"] + [f"day {h:+d}" if h else "day 0" for h in offsets])
+    ax.set_xlim(x[0] - 0.3, x[-1] + 2.3)
+    ax.set_ylabel("Cumulative abnormal return from day −1 (%)")
+    ax.grid(axis="x", visible=False)
+    ax.set_title("The move happens on day 0, then stops", fontsize=10, pad=6)
+
+    # right: day-0 AR by quintile of the day's mean FinBERT score
+    df["q"] = pd.qcut(df["mean_score"], 5, labels=False) + 1
+    q = df.groupby("q")["ar_0"].agg(["mean", "std", "size"])
+    m = q["mean"] * 100
+    ci = 1.96 * q["std"] * 100 / np.sqrt(q["size"])
+    colors = [NEG, NEG, NEUTRAL, POS, POS]
+    shades = [1.0, 0.55, 1.0, 0.55, 1.0]
+    for i, (mi, c, a) in enumerate(zip(m, colors, shades)):
+        bx.bar(i + 1, mi, width=0.6, color=c, alpha=a)
+    bx.errorbar(q.index, m, yerr=ci, fmt="none", ecolor=TEXT, elinewidth=1.2, capsize=4)
+    for i, mi, ci_i in zip(q.index, m, ci):
+        off = ci_i + 0.02
+        bx.text(i, mi + (off if mi >= 0 else -off), f"{mi:+.2f}%",
+                ha="center", va="bottom" if mi >= 0 else "top", fontsize=8, color=TEXT)
+    bx.axhline(0, color=TEXT, lw=1)
+    lim = (m.abs() + ci).max() * 1.3
+    bx.set_ylim(-lim, lim)
+    bx.set_xticks(q.index, ["1\nmost\nnegative", "2", "3", "4", "5\nmost\npositive"])
+    bx.set_xlabel("Fifth of news days by mean headline score")
+    bx.set_ylabel("Day-0 abnormal return (%)")
+    bx.grid(axis="x", visible=False)
+    bx.set_title("More positive headlines, higher day-0 return", fontsize=10, pad=6)
+
+    fig.suptitle("Good news and bad news: FinBERT headline tone vs abnormal returns",
+                 x=0.06, ha="left", fontsize=11, fontweight="bold", y=1.04)
+    fig.text(0.06, 0.94, f"2018–2023, {len(df):,} news days, 20 tickers. A day is positive "
+             "(negative) if it has more positive (negative) headlines. Bands and whiskers: 95% CI.\n"
+             "Day 0 is shaded. Headlines carry a date but no time, so part of the day −1 move "
+             "is likely news that broke the day before.", color=TEXT_2, fontsize=8.5)
+    save(fig, "sentiment.png")
+    return out, m
+
+
 def main():
     FIG_DIR.mkdir(exist_ok=True)
     fig_coverage_map()
@@ -464,6 +549,10 @@ def main():
     fig_news_vs_quiet()
     res = fig_by_company()
     py = fig_periods_years()
+    if (cer.PROCESSED_DIR / "sentiment" / "event_sentiment.parquet").exists():
+        cum, quint = fig_sentiment()
+        print("\nsentiment cumulative AR:", {k: np.round(v, 3) for k, v in cum.items()})
+        print("day-0 AR by quintile:", np.round(quint.to_numpy(), 3))
 
     print("\npriced-in profile (all):", np.round(m_all, 3), "| isolated:",
           np.round(m_iso, 3), f"(n={n_iso}) | quiet {quiet:.3f}")

@@ -142,6 +142,10 @@ These three also rest on few quiet days (87, 39 and 82). Every other period and 
 
 ![Periods and years](figures/periods_years.png)
 
+**Good news and bad news.** On the left, the cumulative abnormal return from day −1 for positive, neutral and negative news days. Almost all of the move comes by day 0: about +0.30% for positive days and −0.28% for negative days. Positive days then stay flat. Negative days drift back by about 0.1 point over days +2 to +4, but the bands are wide and the change isn't statistically clear. On the right, the day-0 return rises steadily across the five groups of news days sorted by headline score. See [Good news and bad news](#good-news-and-bad-news) for the robustness checks.
+
+![Sentiment](figures/sentiment.png)
+
 **Example.** AAPL, event date 15 Dec 2023:
 
 | Market β | SMB β | HML β | AR(1d) | CAR(5d) |
