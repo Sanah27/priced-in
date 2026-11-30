@@ -8,18 +8,21 @@ This project pairs financial news headlines with **factor-adjusted abnormal retu
 
 ## Method
 
-For each news event (ticker *i*, date *t*):
+For each news event (ticker *i*, event day 0):
 
-1. **Estimation window.** Fit a Fama–French 3-factor model on the 252 trading days before the event:
+1. **Estimation window.** Fit a Fama–French 3-factor model on the 252 trading days from day −262 to day −11:
 
    $$R_{i} - R_f = \alpha + \beta_{m}(R_m - R_f) + \beta_{s}\,\text{SMB} + \beta_{h}\,\text{HML} + \varepsilon$$
 
-2. **Event window.** Use those pre-event coefficients to predict the expected return on each of the next 5 trading days.
+   The 10-day gap before the event window keeps pre-event drift out of the betas.
+2. **Event window.** Use those coefficients to predict the expected return on each of days −1 to +4.
 3. **Abnormal return.** Abnormal return (AR) = actual return − expected return. The project reports:
-   - **AR(1d):** the abnormal return on the first trading day after the event
-   - **CAR(5d):** the cumulative abnormal return, summed over the 5-day window
+   - **AR** for each of days −1 to +4
+   - **CAR[0,+1], CAR[−1,+1] and CAR[0,+4]:** cumulative abnormal returns summed over those days
 
-Coefficients come from a 252-day rolling OLS (`statsmodels.RollingOLS`) computed once per ticker. Each event then uses the most recent estimate made strictly before the event date, so nothing from the event window leaks into the model.
+Coefficients come from a 252-day rolling OLS (`statsmodels.RollingOLS`) computed once per ticker, so each event uses the estimate that ends at its own day −11.
+
+The notebook's first version used a simpler design: estimation on the 252 days immediately before the event, an event window of the next 5 days, and AR(1d) plus CAR(5d). The AAPL example below uses that version.
 
 **Timing.** FNSPID headline timestamps carry the date only: 99.7% are stamped exactly 00:00:00 UTC. There's no way to tell whether a story broke before the open, during the session or after the close, so the event window has to include the event date itself as well as the next trading day.
 
@@ -43,8 +46,10 @@ Coefficients come from a 252-day rolling OLS (`statsmodels.RollingOLS`) computed
 
 FNSPID's news collection has holes that no other file in the dataset fills:
 
-- **Per-ticker cap.** Each ticker has roughly 10k headlines, counted back from the newest. Heavily covered stocks reach the cap quickly, so AAPL, MSFT and AMZN only go back to 2020–2022, while COST, GS and CVX cover all of 2017–2023.
-- **Mid-2020 cutoff.** JPM, BAC, JNJ, PFE, CSCO and META come from a batch that stops in June 2020.
+- **Two collection rounds.** Coverage looks like FNSPID collected news twice:
+  - **One round ends in June 2020.** JPM, BAC, JNJ, PFE, CSCO and META come only from this round.
+  - **A later round counts back from 2023.** AAPL, AMZN, NVDA and TSLA go blank from July 2020 for 13 to 22 months, until this second round picks them up again.
+  - **No documented cap.** Most tickers end up with roughly 10k headlines, so heavily covered stocks reach back less far. This is a rough pattern in the data, not a documented rule.
 - **No help from the second file.** FNSPID's other news file, `All_external.csv`, turns out to be that same batch: 18,197 of its 18,206 matching headlines are already in the Nasdaq file.
 
 **The gaps are in the source file, not the pipeline.** `scripts/audit_news_coverage.py` re-reads the full 23 GB CSV with Python's `csv` module instead of pandas:
@@ -64,11 +69,13 @@ The sample is 2018–2023, counting only months where the ticker has news covera
 | Mean \|AR\| | 0.73% | 1.12% |
 | Std. dev. of AR | 1.03% | 1.79% |
 
-The typical abnormal move on a news day is about 50% larger than on a quiet day, and 18 of the 20 tickers show the same pattern individually. The exceptions are AAPL and JPM, which each have only about 30 quiet days in coverage.
+The typical abnormal move on a news day is about 53% larger than on a quiet day, and 18 of the 20 tickers show the same pattern individually. The exceptions are AAPL and JPM, which each have only about 30 quiet days in coverage.
 
 Before the coverage fix, the gap looked much smaller (0.96% against 1.12%), because 11,000+ uncollected days were being counted as quiet.
 
-The average AR on news days is close to zero, as you'd expect before headlines are classed as good or bad news. Day −1 moves about as much as day 0, which fits date-only timestamps.
+The average AR on news days is close to zero, as you'd expect before headlines are classed as good or bad news.
+
+Days −1 to +4 around a news day all move about as much as day 0. That's because news comes in runs: for most tickers the neighbouring days are news days too.
 
 ## Figures
 
@@ -255,11 +262,12 @@ For each headline, the score is P(positive) − P(negative), from −1 to +1. A 
 - [x] Compute AR / CAR for every headline, plus a daily no-news baseline
 - [x] Fill price gaps (CSCO, BAC, META) and flag news-coverage holes (`in_coverage`)
 - [x] Compare news and quiet days within each ticker (covered months only)
-- [ ] Fill news-coverage holes from a non-FNSPID source (AAPL/MSFT/AMZN pre-2022; JPM, BAC, JNJ, PFE, CSCO, META after mid-2020)
 - [x] Period comparison (COVID, AI boom, calendar years) and figures
 - [x] Audit: the news gaps are in FNSPID's source file, not the pipeline
 - [ ] Sign the news: FinBERT headline scoring (in progress), then test directional ARs
 - [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher or headline type?
+
+**Not planned:** filling the news-coverage holes from a non-FNSPID source. Mixing in a second news feed with different publishers and timing would make news days inconsistent across tickers and years, so the holes are flagged (`in_coverage`) instead.
 
 ## Citation
 
