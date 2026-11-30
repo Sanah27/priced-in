@@ -100,7 +100,9 @@ The reason is that news arrives in runs: the days around a news day are usually 
 
 ![By company](figures/by_company.png)
 
-**By period and year.** The gap between news and quiet days was largest in 2020 and during COVID. The AI-boom and 2023 estimates rest on few quiet days, and their confidence intervals include 1.
+**By period and year.** The gap between news and quiet days was largest in 2020 and during COVID. Hatched bars are those whose 95% interval includes 1, so there's no clear difference between news and quiet days: the AI boom (0.93–1.65), 2022 (0.94–2.55) and 2023 (0.95–1.87).
+
+These three also rest on few quiet days (87, 39 and 82). Every other period and year has an interval entirely above 1.
 
 ![Periods and years](figures/periods_years.png)
 
