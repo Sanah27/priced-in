@@ -1,6 +1,6 @@
 # Priced In
 
-**News-driven abnormal returns in US large caps, 2018 to 2023**
+**Investigating news-driven abnormal returns in US large caps, 2018 to 2023**
 
 Does a news headline move a stock beyond what the market, size and value factors already explain? Or is the information priced in before anyone can trade on it?
 
