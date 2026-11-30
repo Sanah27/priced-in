@@ -14,10 +14,24 @@ Outputs (data/processed/sentiment/)
 News days: 2018-2023, with a day-0 AR. Tone of a day = sign of net_tone
 (positive minus negative headlines, divided by headlines).
 
+Robustness (robustness.csv), three versions side by side for day -1, day 0
+and days +1 to +4 (CAR[+1,+4]):
+    baseline    tone and score from all headlines
+    ex_movers   "mover" headlines removed first: titles that report the
+                price move itself ("shares fall", "stock is up", "today",
+                "why ... stock"), which can make sentiment follow returns
+                instead of the other way round
+    demeaned    each day's mean score minus that ticker's average score, so
+                tickers whose coverage is always upbeat don't dominate;
+                tone = sign of the demeaned score
+For each: mean AR on positive and negative days, their difference (t-stat
+clustered by date), and the slope of AR on the score (clustered by date).
+
 Usage:
     python scripts/sentiment_returns.py
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -30,6 +44,20 @@ PROCESSED = PROJECT_ROOT / "data" / "processed"
 SENT_DIR = PROCESSED / "sentiment"
 
 WINDOWS = ["ar_m1", "ar_0", "ar_p1", "ar_p2", "ar_p3", "ar_p4", "car_0_1", "car_0_4"]
+ROBUST_WINDOWS = {"day -1": "ar_m1", "day 0": "ar_0", "days +1 to +4": "car_p1_p4"}
+
+# headlines that report the price move itself
+MOVER_PATTERNS = [
+    r"\bstocks? (?:is|are|was|were) (?:up|down)\b",
+    r"\bshares? (?:are |were |is |was )?(?:up|down)\b",
+    r"\b(?:shares?|stocks?) (?:of \S+ )?(?:rise|rises|rose|rising|fall|falls|fell|falling|"
+    r"jump|jumps|jumped|jumping|soar|soars|soared|soaring|plunge|plunges|plunged|plunging|"
+    r"tumble|tumbles|tumbled|tumbling|sink|sinks|sank|slide|slides|slid|surge|surges|surged|"
+    r"drop|drops|dropped|climb|climbs|climbed|gain|gains|gained|slump|slumps|slumped)\b",
+    r"\btoday\b",
+    r"\bwhy\b.*\bstock\b",
+]
+MOVER_RE = re.compile("|".join(MOVER_PATTERNS), flags=re.IGNORECASE)
 
 
 def load():
@@ -73,8 +101,74 @@ def regressions(df):
     return pd.DataFrame(rows)
 
 
+def tone_of(x):
+    return np.select([x > 0, x < 0], ["positive", "negative"], "neutral")
+
+
+def ex_mover_events(ev):
+    """Recompute news-day sentiment without mover headlines."""
+    h = pd.read_parquet(SENT_DIR / "headline_sentiment.parquet")
+    h = h[h["in_sample"].fillna(False)]
+    is_mover = h["Article_title"].str.contains(MOVER_RE, na=False)
+    kept = h[~is_mover]
+    g = kept.groupby(["Stock_symbol", "event_date"])
+    agg = g.agg(
+        n_kept=("score", "size"),
+        mean_score=("score", "mean"),
+        n_pos=("label", lambda s: (s == "positive").sum()),
+        n_neg=("label", lambda s: (s == "negative").sum()),
+    ).reset_index().rename(columns={"Stock_symbol": "ticker"})
+    agg["net_tone"] = (agg["n_pos"] - agg["n_neg"]) / agg["n_kept"]
+    out = ev.drop(columns=["mean_score", "net_tone", "tone"]).merge(
+        agg[["ticker", "event_date", "mean_score", "net_tone"]],
+        on=["ticker", "event_date"], how="inner")
+    out["tone"] = tone_of(out["net_tone"])
+    stats = {
+        "headlines_in_sample": len(h),
+        "mover_headlines_dropped": int(is_mover.sum()),
+        "mover_share_%": round(is_mover.mean() * 100, 2),
+        "news_days_before": len(ev),
+        "news_days_after": len(out),
+        "news_days_dropped_all_movers": len(ev) - len(out),
+    }
+    examples = h.loc[is_mover, "Article_title"].drop_duplicates().sample(
+        min(15, int(is_mover.sum())), random_state=1).tolist()
+    return out, stats, examples
+
+
+def demeaned_events(ev):
+    out = ev.copy()
+    out["mean_score"] = out["mean_score"] - out.groupby("ticker")["mean_score"].transform("mean")
+    out["tone"] = tone_of(out["mean_score"])
+    return out
+
+
+def robustness_rows(name, df):
+    rows = []
+    pn = df[df["tone"].isin(["positive", "negative"])].assign(
+        is_pos=lambda d: (d["tone"] == "positive").astype(float))
+    for label, w in ROBUST_WINDOWS.items():
+        pos = pn.loc[pn["is_pos"] == 1, w].dropna() * 100
+        neg = pn.loc[pn["is_pos"] == 0, w].dropna() * 100
+        d = pn[["is_pos", w, "event_date"]].dropna().assign(y=lambda x: x[w] * 100)
+        diff = smf.ols("y ~ is_pos", data=d).fit(
+            cov_type="cluster", cov_kwds={"groups": d["event_date"]})
+        s = df[["mean_score", w, "event_date"]].dropna().assign(y=lambda x: x[w] * 100)
+        slope = smf.ols("y ~ mean_score", data=s).fit(
+            cov_type="cluster", cov_kwds={"groups": s["event_date"]})
+        rows.append({
+            "version": name, "window": label,
+            "n_pos": len(pos), "n_neg": len(neg),
+            "mean_pos_%": pos.mean(), "mean_neg_%": neg.mean(),
+            "pos_minus_neg_%": diff.params["is_pos"], "diff_t": diff.tvalues["is_pos"],
+            "slope_%": slope.params["mean_score"], "slope_t": slope.tvalues["mean_score"],
+        })
+    return rows
+
+
 def main():
     df = load()
+    df["car_p1_p4"] = df[["ar_p1", "ar_p2", "ar_p3", "ar_p4"]].sum(axis=1, min_count=4)
     by_tone = mean_table(df, "tone")
     df["score_quintile"] = pd.qcut(df["mean_score"], 5, labels=[1, 2, 3, 4, 5])
     by_q = mean_table(df, "score_quintile")
@@ -94,6 +188,23 @@ def main():
     print(by_q.set_index("score_quintile")[show].round(3).to_string())
     print("\nRegression of AR (%) on mean score, SEs clustered by date")
     print(reg.round(4).to_string(index=False))
+
+    # --- robustness: three versions side by side ---------------------------
+    ex, mover_stats, examples = ex_mover_events(df)
+    versions = [("baseline", df), ("ex_movers", ex), ("demeaned", demeaned_events(df))]
+    rob = pd.DataFrame([r for name, d in versions for r in robustness_rows(name, d)])
+    rob.to_csv(SENT_DIR / "robustness.csv", index=False)
+    pd.Series(mover_stats).to_csv(SENT_DIR / "mover_filter.csv", header=["value"])
+
+    print("\nMover filter:", mover_stats)
+    print("Example mover headlines dropped:")
+    for t in examples:
+        print("  -", t)
+    print("\nRobustness: mean AR (%) on positive vs negative news days")
+    print(rob.pivot(index="window", columns="version",
+                    values=["pos_minus_neg_%", "diff_t", "slope_%", "slope_t"])
+             .reindex(list(ROBUST_WINDOWS)).round(3).to_string())
+    print(rob.round(3).to_string(index=False))
 
 
 if __name__ == "__main__":
