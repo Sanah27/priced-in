@@ -73,9 +73,38 @@ The typical abnormal move on a news day is about 53% larger than on a quiet day,
 
 Before the coverage fix, the gap looked much smaller (0.96% against 1.12%), because 11,000+ uncollected days were being counted as quiet.
 
-The average AR on news days is close to zero, as you'd expect before headlines are classed as good or bad news.
+The average AR on news days is close to zero, as you'd expect before headlines are classed as good or bad news (see [Good news and bad news](#good-news-and-bad-news)).
 
 Days −1 to +4 around a news day all move about as much as day 0. That's because news comes in runs: for most tickers the neighbouring days are news days too.
+
+## Good news and bad news
+
+FinBERT scored every distinct headline (94,174): 61% neutral, 20% positive and 18% negative. A news day is **positive** if it has more positive than negative headlines, **negative** if it has more negative ones, and **neutral** otherwise. The sample is the same 16,494 news days as above.
+
+| Mean AR | Negative days (4,865) | Neutral days (5,396) | Positive days (6,233) |
+|---|---:|---:|---:|
+| Day −1 | −0.04% | −0.00% | +0.08% |
+| **Day 0** | **−0.24%** | **−0.00%** | **+0.23%** |
+| Days +1 to +4 | +0.07% | +0.03% | +0.01% |
+
+- **The news moves the price on the day itself.** Positive news days beat the factor model by about 0.23%, negative ones fall short by about 0.24%, and neutral days sit at zero (day-0 t-statistics: +9.6 and −8.1). The pattern is steady across score quintiles, from −0.34% in the most negative fifth to +0.25% in the most positive.
+- **No drift afterwards.** Over days +1 to +4, positive and negative days differ by −0.06% (t = −0.8), so nothing carries on after day 0. By this measure the news is priced in on the day.
+- **A small day −1 effect** (+0.11%, t = 2.9). Headlines carry a date but no time, and news comes in runs, so this most likely reflects stories that broke the day before rather than the market seeing news early.
+
+### Robustness
+
+Positive minus negative news days, mean AR (t-statistic clustered by date):
+
+| | All headlines | Without "mover" headlines | Score relative to the ticker's average |
+|---|---:|---:|---:|
+| Day −1 | +0.11% (2.9) | +0.09% (2.2) | +0.05% (1.8) |
+| **Day 0** | **+0.47% (12.7)** | **+0.41% (10.8)** | **+0.31% (11.2)** |
+| Days +1 to +4 | −0.06% (−0.8) | −0.06% (−0.8) | −0.04% (−0.7) |
+
+- **Without "mover" headlines.** Some headlines just report the price move ("Why Nvidia stock just jumped"), which would make tone follow returns rather than the other way round. Dropping titles that match "stock is up/down", "shares rise/fall/jump/…", "today" or "why … stock" removes 6,367 of 118,694 headlines (5.4%), and 84 news days had nothing else left. The day-0 gap only falls from 0.47% to 0.41%. The filter is rough: "today" also catches unrelated titles, and it removes some market-wide headlines.
+- **Relative to the ticker's average.** Each day's score minus that ticker's average score, so stocks whose coverage is always upbeat don't drive the result. The gap shrinks to 0.31%, partly because every day is now classed as above or below average, including days only slightly either side. The slope of AR on score is unchanged at about 0.6% per unit of score.
+
+The tables are in `data/processed/sentiment/` (`returns_by_tone.csv`, `returns_by_quintile.csv`, `regression.csv`, `robustness.csv`, `mover_filter.csv`).
 
 ## Figures
 
@@ -236,7 +265,7 @@ python scripts/make_figures.py
 python -m venv .venv-sentiment
 .venv-sentiment/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv-sentiment/Scripts/python -m pip install transformers pandas pyarrow
-.venv-sentiment/Scripts/python scripts/score_sentiment.py   # ~30-40 min on 12 CPU cores
+.venv-sentiment/Scripts/python scripts/score_sentiment.py   # ~85 min on 10 CPU threads
 python scripts/sentiment_returns.py                         # main environment
 ```
 
@@ -249,7 +278,7 @@ On Linux or macOS, use `.venv-sentiment/bin/python` instead.
 
 For each headline, the score is P(positive) − P(negative), from −1 to +1. A news day's **tone** is the sign of (positive headlines − negative headlines).
 
-`sentiment_returns.py` reports mean abnormal returns by tone and by score quintile on days −1 to +4, plus a regression of AR on score with standard errors clustered by date.
+`sentiment_returns.py` reports mean abnormal returns by tone and by score quintile on days −1 to +4, plus a regression of AR on score with standard errors clustered by date. It also runs the two robustness versions (without mover headlines; score relative to the ticker's average).
 
 **6. Run the notebook.** Open `01_data_and_eda.ipynb`. First update `PROJECT_ROOT` in the price-loading cell to point at your clone.
 
@@ -264,7 +293,7 @@ For each headline, the score is P(positive) − P(negative), from −1 to +1. A 
 - [x] Compare news and quiet days within each ticker (covered months only)
 - [x] Period comparison (COVID, AI boom, calendar years) and figures
 - [x] Audit: the news gaps are in FNSPID's source file, not the pipeline
-- [ ] Sign the news: FinBERT headline scoring (in progress), then test directional ARs
+- [x] Sign the news: FinBERT headline scoring and directional ARs, with robustness checks
 - [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher or headline type?
 
 **Not planned:** filling the news-coverage holes from a non-FNSPID source. Mixing in a second news feed with different publishers and timing would make news days inconsistent across tickers and years, so the holes are flagged (`in_coverage`) instead.
