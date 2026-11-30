@@ -47,6 +47,12 @@ FNSPID's news collection has holes that no other file in the dataset fills:
 - **Mid-2020 cutoff.** JPM, BAC, JNJ, PFE, CSCO and META come from a batch that stops in June 2020.
 - **No help from the second file.** FNSPID's other news file, `All_external.csv`, turns out to be that same batch: 18,197 of its 18,206 matching headlines are already in the Nasdaq file.
 
+**The gaps are in the source file, not the pipeline.** `scripts/audit_news_coverage.py` re-reads the full 23 GB CSV with Python's `csv` module instead of pandas:
+- **Same row count.** It finds the same 15,549,299 rows as the pandas build.
+- **No malformed rows.** Every row parses correctly, so nothing was skipped.
+- **Identical yearly counts.** After the same cleaning, the counts for AAPL, MSFT, AMZN, JPM and PFE match `news_nasdaq_2017_2023.parquet` exactly in every year.
+- **The missing years really are empty.** The raw file has zero rows for those tickers in those years, for example AAPL in 2017–2019 and 2021, or JPM and PFE after 2020.
+
 To handle this, `in_coverage` marks the months in which a ticker has any headlines. A day outside coverage is unobserved, not quiet, so quiet-day baselines only use covered months.
 
 ## First look
