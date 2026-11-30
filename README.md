@@ -136,6 +136,7 @@ The analysis covers 2018–2023. Headlines from 2017 are kept only as a look-bac
 | [FNSPID](https://huggingface.co/datasets/Zihan1004/FNSPID) (Dong, Fan & Peng, 2024) | Daily prices (`Stock_price/full_history.zip`) and Nasdaq news headlines (`Stock_news/nasdaq_exteral_data.csv`) |
 | [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) | Daily Fama–French 3 factors and risk-free rate |
 | Yahoo Finance (public chart endpoint) | Daily prices for CSCO, BAC and META, where FNSPID's files are missing or end early |
+| [FinBERT](https://huggingface.co/ProsusAI/finbert) (`ProsusAI/finbert`, pinned revision `0bc2ac1`) | Headline sentiment: positive / negative / neutral probabilities |
 
 The data files are not included in this repo.
 
@@ -151,8 +152,11 @@ The data files are not included in this repo.
 │   ├── compute_event_returns.py   # headline -> trading day, FF3 abnormal returns
 │   ├── compare_periods.py         # news vs quiet days by period / year
 │   ├── audit_news_coverage.py     # independent csv-module check of FNSPID coverage
-│   └── make_figures.py            # figures/*.png
+│   ├── make_figures.py            # figures/*.png
+│   ├── score_sentiment.py         # FinBERT headline scores (runs in .venv-sentiment)
+│   └── sentiment_returns.py       # abnormal returns by news tone
 ├── figures/                       # charts embedded below
+├── .venv-sentiment/               # not tracked: isolated torch + transformers env
 └── data/                          # not tracked
     ├── raw/Stock_price/full_history.zip
     ├── raw/supplementary_prices/  # CSCO.csv, BAC.csv, META.csv
@@ -163,7 +167,10 @@ The data files are not included in this repo.
         ├── news_2017_2023.parquet          # combined, de-duplicated
         ├── event_returns.parquet           # one row per (ticker, news day)
         ├── headline_returns.parquet        # one row per headline
-        └── daily_abnormal_returns.parquet  # every trading day, has_news flag
+        ├── daily_abnormal_returns.parquet  # every trading day, has_news flag
+        ├── period_comparison/              # compare_periods.py tables
+        ├── audit/                          # audit_news_coverage.py results
+        └── sentiment/                      # title, headline and news-day scores; tone tables
 ```
 
 ## Setup
@@ -209,7 +216,35 @@ python scripts/compute_event_returns.py
 
 This takes about 1.5 minutes. On its first run it downloads the Fama–French factors and caches them in `data/raw/ff3_daily.csv`.
 
-**4. Run the notebook.** Open `01_data_and_eda.ipynb`. First update `PROJECT_ROOT` in the price-loading cell to point at your clone.
+**4. Periods and figures.** Run:
+
+```bash
+python scripts/compare_periods.py
+python scripts/make_figures.py
+```
+
+**5. Headline sentiment.** FinBERT needs `torch` and `transformers`. Current `transformers` requires `huggingface_hub` 2.x, which conflicts with packages that need 1.x (such as `datasets` 4.x). So scoring runs in its own virtual environment inside the project:
+
+```bash
+python -m venv .venv-sentiment
+.venv-sentiment/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv-sentiment/Scripts/python -m pip install transformers pandas pyarrow
+.venv-sentiment/Scripts/python scripts/score_sentiment.py   # ~30-40 min on 12 CPU cores
+python scripts/sentiment_returns.py                         # main environment
+```
+
+On Linux or macOS, use `.venv-sentiment/bin/python` instead.
+
+`score_sentiment.py` does the following:
+- Scores each distinct headline once.
+- Saves progress as it goes, so an interrupted run can resume.
+- Records the model revision and library versions in `data/processed/sentiment/run_info.json`.
+
+For each headline, the score is P(positive) − P(negative), from −1 to +1. A news day's **tone** is the sign of (positive headlines − negative headlines).
+
+`sentiment_returns.py` reports mean abnormal returns by tone and by score quintile on days −1 to +4, plus a regression of AR on score with standard errors clustered by date.
+
+**6. Run the notebook.** Open `01_data_and_eda.ipynb`. First update `PROJECT_ROOT` in the price-loading cell to point at your clone.
 
 ## Status
 
@@ -221,7 +256,9 @@ This takes about 1.5 minutes. On its first run it downloads the Fama–French fa
 - [x] Fill price gaps (CSCO, BAC, META) and flag news-coverage holes (`in_coverage`)
 - [x] Compare news and quiet days within each ticker (covered months only)
 - [ ] Fill news-coverage holes from a non-FNSPID source (AAPL/MSFT/AMZN pre-2022; JPM, BAC, JNJ, PFE, CSCO, META after mid-2020)
-- [ ] Sign the news (headline sentiment) and test directional ARs
+- [x] Period comparison (COVID, AI boom, calendar years) and figures
+- [x] Audit: the news gaps are in FNSPID's source file, not the pipeline
+- [ ] Sign the news: FinBERT headline scoring (in progress), then test directional ARs
 - [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher or headline type?
 
 ## Citation

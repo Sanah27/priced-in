@@ -13,3 +13,6 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Isolated environment for FinBERT sentiment scoring
+.venv-sentiment/
