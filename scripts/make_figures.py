@@ -59,7 +59,8 @@ TEXT_2 = "#666666"
 GRID = "#e6e6e6"
 NO_DATA = "#eeeeee"
 SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
-UNRELIABLE_QUIET = 50       # by-company: fewer quiet days than this is flagged
+UNRELIABLE_QUIET = 50       # fewer quiet days than this is flagged as unreliable
+UNRELIABLE_COS = 5          # periods/years: fewer companies in the average is flagged
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
@@ -184,9 +185,11 @@ def fig_coverage_map():
                  color=TEXT_2)
     cb.outline.set_visible(False)
 
-    ax.set_title("FNSPID news coverage has gaps", pad=22)
-    subtitle(ax, "Headlines per ticker per month, 2017–2023. Heavily covered stocks "
-                 "start late; JPM, BAC, JNJ, PFE, CSCO and META stop in mid-2020.")
+    ax.set_title("FNSPID news coverage has gaps", pad=34)
+    subtitle(ax, "Headlines per ticker per month, 2017–2023. JPM, BAC, JNJ, PFE, CSCO and "
+                 "META stop in mid-2020; NVDA, TSLA, AAPL and AMZN go blank from July 2020\n"
+                 "for a year or more before resuming (BA has separate gaps in 2021 and 2022–23). "
+                 "This suggests FNSPID collected news in two rounds.")
     save(fig, "coverage_map.png")
 
 
@@ -284,7 +287,9 @@ def fig_aapl_trial():
 
 def fig_priced_in():
     ev = pd.read_parquet(cer.PROCESSED_DIR / "event_returns.parquet")
-    ev = ev[ev["in_sample"]]
+    # same news-day sample as the other charts: news days with a day-0 AR
+    # (drops PFE 2019-11-18, whose return is nulled as bad price data)
+    ev = ev[ev["in_sample"] & ev["ar_0"].notna()]
     daily = covered_daily()
     quiet = daily.loc[~daily["has_news"], "ar"].abs().mean() * 100
 
@@ -350,9 +355,10 @@ def fig_news_vs_quiet():
     ax.legend(loc="upper left", bbox_to_anchor=(0, -0.15), ncol=2)
     tail_n = (news.abs() > 3).mean() * 100
     tail_q = (quiet.abs() > 3).mean() * 100
-    ax.set_title("News days have fatter tails than quiet days", pad=22)
+    ax.set_title("News days have fatter tails than quiet days", pad=34)
     subtitle(ax, f"2018–2023, in-coverage days, all 20 tickers. |AR| > 3%: "
-                 f"{tail_n:.1f}% of news days vs {tail_q:.1f}% of quiet days.")
+                 f"{tail_n:.1f}% of news days vs {tail_q:.1f}% of quiet days.\n"
+                 f"Edge bars include all moves beyond ±{lim}%.")
     save(fig, "news_vs_quiet.png")
 
 
@@ -417,7 +423,14 @@ def fig_periods_years():
         res = pd.DataFrame(res, columns=["group", "ratio", "lo", "hi", "cos", "n_quiet"])
         out[kind] = res
         x = np.arange(len(res))
-        ax.bar(x, res["ratio"], width=0.6, color=NEWS)
+        weak = ((res["cos"] < UNRELIABLE_COS) | (res["n_quiet"] < UNRELIABLE_QUIET)).to_numpy()
+        res["unreliable"] = weak
+        ax.bar(x[~weak], res.loc[~weak, "ratio"], width=0.6, color=NEWS,
+               label="Reliable")
+        ax.bar(x[weak], res.loc[weak, "ratio"], width=0.6, color="white",
+               edgecolor=NEWS, hatch="////", lw=1,
+               label=f"Fewer than {UNRELIABLE_COS} companies or {UNRELIABLE_QUIET} "
+                     "quiet days: unreliable")
         ax.errorbar(x, res["ratio"], yerr=[res["ratio"] - res["lo"], res["hi"] - res["ratio"]],
                     fmt="none", ecolor=TEXT, elinewidth=1.2, capsize=4)
         ax.axhline(1, color=TEXT, lw=1)
@@ -427,6 +440,11 @@ def fig_periods_years():
         ax.grid(axis="x", visible=False)
         ax.set_title("By period" if kind == "period" else "By calendar year",
                      fontsize=10, pad=6)
+    handles, labels = axes[1].get_legend_handles_labels()
+    if not any("unreliable" in l for l in labels):
+        handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower left", bbox_to_anchor=(0.06, -0.08), ncol=2,
+               frameon=False)
     axes[0].set_ylabel("News-day mean |AR| ÷ quiet-day mean |AR|")
     axes[0].set_ylim(0, max(r["hi"].max() for r in out.values()) * 1.08)
     fig.suptitle("Did news move stocks more in some periods?", x=0.06, ha="left",
