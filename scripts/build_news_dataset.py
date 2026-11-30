@@ -3,8 +3,18 @@ Stream the full FNSPID Nasdaq news CSV (~23 GB) from Hugging Face and keep
 only the headlines needed for the event study. Nothing large touches disk:
 the CSV is read over HTTP in blocks and filtered chunk by chunk.
 
-Output: data/processed/news_2018_2023.parquet
-    columns: Date (UTC), Article_title, Stock_symbol, Url, Publisher
+Output: data/processed/news_2017_2023.parquet
+    columns: Date (UTC), Article_title, Stock_symbol, Original_symbol,
+             Url, Publisher, Text_snippet
+
+2017 is included as a look-back buffer (so early-2018 days can be classed
+as news / no-news); the analysis period itself is 2018-2023.
+
+Alternate share classes / old tickers are folded into the project ticker
+(GOOG -> GOOGL, FB -> META); Original_symbol keeps the symbol FNSPID used.
+
+Text_snippet is the first 500 characters of the article body, falling back
+to the LSA summary when the body is missing.
 
 Usage:
     python scripts/build_news_dataset.py
@@ -20,8 +30,8 @@ from huggingface_hub import HfFileSystem
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
-OUT_PATH = PROCESSED_DIR / "news_2018_2023.parquet"
-PARTIAL_PATH = PROCESSED_DIR / "news_2018_2023.partial.parquet"
+OUT_PATH = PROCESSED_DIR / "news_2017_2023.parquet"
+PARTIAL_PATH = PROCESSED_DIR / "news_2017_2023.partial.parquet"
 
 HF_PATH = "datasets/Zihan1004/FNSPID/Stock_news/nasdaq_exteral_data.csv"
 
@@ -34,15 +44,22 @@ TICKERS = [
     "WMT", "COST",
     "BA",
 ]
-# Alternate symbols some news is filed under (Alphabet class C, Meta's old
-# ticker). Collected so we don't need a second 23 GB pass; reported in the
-# log but NOT written to the main output.
-ALIASES = ["GOOG", "FB"]
+# Symbols some news is filed under -> project ticker
+# (Alphabet class C shares; Meta's ticker before June 2022).
+ALIAS_MAP = {"GOOG": "GOOGL", "FB": "META"}
 
-START_DATE = pd.Timestamp("2018-01-01", tz="UTC")
+START_DATE = pd.Timestamp("2017-01-01", tz="UTC")   # 2017 = look-back buffer
 END_DATE = pd.Timestamp("2023-12-31 23:59:59", tz="UTC")
 
-KEEP_COLUMNS = ["Date", "Article_title", "Stock_symbol", "Url", "Publisher"]
+SNIPPET_CHARS = 500
+READ_COLUMNS = [
+    "Date", "Article_title", "Stock_symbol", "Url", "Publisher",
+    "Article", "Lsa_summary",
+]
+OUT_COLUMNS = [
+    "Date", "Article_title", "Stock_symbol", "Original_symbol",
+    "Url", "Publisher", "Text_snippet",
+]
 CHUNKSIZE = 200_000
 BLOCK_SIZE = 64 * 2**20          # HTTP read size
 CHECKPOINT_EVERY = 25            # chunks
@@ -94,6 +111,17 @@ def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
+def _text_or_na(s):
+    s = s.str.strip()
+    return s.where(s.notna() & (s != "") & (s.str.upper() != "N/A"))
+
+
+def add_snippet(df):
+    article = _text_or_na(df["Article"]).str.slice(0, SNIPPET_CHARS)
+    summary = _text_or_na(df["Lsa_summary"]).str.slice(0, SNIPPET_CHARS)
+    return df.assign(Text_snippet=article.fillna(summary))
+
+
 def clean(df):
     """Same cleaning as notebook cell 52."""
     df = df.copy()
@@ -108,7 +136,7 @@ def clean(df):
 
 def main():
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    wanted = set(TICKERS) | set(ALIASES)
+    wanted = set(TICKERS) | set(ALIAS_MAP)
 
     raw = ResumableHFReader(HfFileSystem(), HF_PATH)
     total = raw.size
@@ -117,7 +145,7 @@ def main():
 
     reader = pd.read_csv(
         stream,
-        usecols=KEEP_COLUMNS,
+        usecols=READ_COLUMNS,
         dtype=str,
         chunksize=CHUNKSIZE,
         on_bad_lines="skip",
@@ -138,6 +166,11 @@ def main():
                 & chunk["Article_title"].notna()
             ]
             if len(chunk):
+                # Truncate text immediately so full articles never pile up.
+                chunk = add_snippet(chunk).assign(
+                    Original_symbol=chunk["Stock_symbol"],
+                    Stock_symbol=chunk["Stock_symbol"].replace(ALIAS_MAP),
+                )[OUT_COLUMNS]
                 kept.append(chunk)
 
         n_kept = sum(len(k) for k in kept)
@@ -154,10 +187,9 @@ def main():
         if i % CHECKPOINT_EVERY == 0 and kept:
             pd.concat(kept, ignore_index=True).to_parquet(PARTIAL_PATH, index=False)
 
-    news = pd.concat(kept, ignore_index=True) if kept else pd.DataFrame(columns=KEEP_COLUMNS)
+    news = pd.concat(kept, ignore_index=True) if kept else pd.DataFrame(columns=OUT_COLUMNS)
 
-    alias_rows = news[news["Stock_symbol"].isin(ALIASES)]
-    main_news = clean(news[news["Stock_symbol"].isin(TICKERS)])
+    main_news = clean(news)
     main_news.to_parquet(OUT_PATH, index=False)
     if PARTIAL_PATH.exists():
         PARTIAL_PATH.unlink()
@@ -169,8 +201,10 @@ def main():
     print(main_news["Stock_symbol"].value_counts().reindex(TICKERS, fill_value=0).to_string())
     print("\nArticles per year:")
     print(main_news.groupby(main_news["Date"].dt.year).size().to_string())
-    print("\nAlias tickers found (not in output):")
-    print(alias_rows["Stock_symbol"].value_counts().reindex(ALIASES, fill_value=0).to_string())
+    print("\nRows by original FNSPID symbol for aliased tickers:")
+    aliased = main_news[main_news["Stock_symbol"].isin(set(ALIAS_MAP.values()))]
+    print(aliased.groupby(["Stock_symbol", "Original_symbol"]).size().to_string())
+    print("\nText_snippet coverage:", f"{main_news['Text_snippet'].notna().mean():.1%}")
 
 
 if __name__ == "__main__":

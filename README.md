@@ -21,6 +21,8 @@ For each news event (ticker *i*, date *t*):
 
 Coefficients come from a 252-day rolling OLS (`statsmodels.RollingOLS`) computed once per ticker. Each event then uses the most recent estimate made strictly before the event date, so nothing from the event window leaks into the model.
 
+**Timing.** FNSPID headline timestamps carry the date only: 99.7% are stamped exactly 00:00:00 UTC. There's no way to tell whether a story broke before the open, during the session or after the close, so the event window has to include the event date itself as well as the next trading day.
+
 **Example.** AAPL, event date 15 Dec 2023:
 
 | Market β | SMB β | HML β | AR(1d) | CAR(5d) |
@@ -31,12 +33,16 @@ Coefficients come from a 252-day rolling OLS (`statsmodels.RollingOLS`) computed
 
 | Sector | Tickers |
 |---|---|
-| Tech | AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, AMD, INTC, CSCO |
+| Tech | AAPL, MSFT, NVDA, AMZN, GOOGL\*, META\*, TSLA, AMD, INTC, CSCO |
 | Financials | JPM, BAC, GS |
 | Energy | XOM, CVX |
 | Healthcare | JNJ, PFE |
 | Consumer | WMT, COST |
 | Industrials | BA |
+
+\* FNSPID files most Alphabet news under GOOG and older Meta news under FB. These are merged into GOOGL and META, and the symbol FNSPID used is kept in `Original_symbol`. Even after merging, META has only 431 headlines, all from 2020, so it's too thin for a reliable per-ticker result.
+
+The analysis covers 2018–2023. Headlines from 2017 are kept only as a look-back buffer, so early-2018 days can be correctly classed as news or no-news days.
 
 ## Data
 
@@ -57,7 +63,7 @@ The data files are not included in this repo.
 │   └── build_news_dataset.py      # streams + filters the 23 GB FNSPID news CSV
 └── data/                          # not tracked
     ├── raw/Stock_price/full_history.zip
-    └── processed/news_2018_2023.parquet
+    └── processed/news_2017_2023.parquet
 ```
 
 ## Setup
@@ -81,7 +87,7 @@ huggingface-cli download Zihan1004/FNSPID Stock_price/full_history.zip \
 python scripts/build_news_dataset.py
 ```
 
-The script streams the full 23 GB news CSV over HTTP and keeps only the 20 tickers, 2018–2023, and five columns: date, title, ticker, URL and publisher. The output is a small parquet file in `data/processed/`, and the raw CSV is never written to disk. A dropped connection resumes from the same byte. A full pass takes about 30 minutes at ~13 MB/s.
+The script streams the full 23 GB news CSV over HTTP and keeps only the 20 tickers for 2017–2023. It saves date, title, ticker (plus `Original_symbol`), URL, publisher and `Text_snippet`, which is the first 500 characters of the article, ready for later sentiment work. The output is a small parquet file in `data/processed/`, and the raw CSV is never written to disk. A dropped connection resumes from the same byte. A full pass takes about 30 minutes at ~13 MB/s.
 
 **3. Fama–French factors.** The notebook downloads these from the Kenneth French site when it runs.
 
@@ -92,7 +98,7 @@ The script streams the full 23 GB news CSV over HTTP and keeps only the 20 ticke
 - [x] Price loading, return calculations, market-adjusted returns
 - [x] FF3 estimation and event-window abnormal returns (single and rolling)
 - [x] Full-coverage news extraction pipeline
-- [ ] Map headline timestamps to trading days (handle after-close and weekend news)
+- [ ] Map headline dates to trading days (date-only timestamps; weekend and holiday news rolls forward)
 - [ ] Compute AR / CAR for every headline
 - [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher, headline type or sentiment?
 
