@@ -23,6 +23,36 @@ Coefficients come from a 252-day rolling OLS (`statsmodels.RollingOLS`) computed
 
 **Timing.** FNSPID headline timestamps carry the date only: 99.7% are stamped exactly 00:00:00 UTC. There's no way to tell whether a story broke before the open, during the session or after the close, so the event window has to include the event date itself as well as the next trading day.
 
+**Per-headline returns** (`scripts/compute_event_returns.py`):
+- **Day 0** is the headline's date. Weekend and holiday news rolls forward to the next trading day.
+- **Same-day headlines** for a ticker count as one event.
+- **Estimation window:** the FF3 model is fitted on [−262, −11], which leaves a gap so pre-event drift doesn't contaminate the betas.
+- **Event window:** abnormal returns are reported for each of days −1 to +4, plus CAR[0,+1], CAR[−1,+1] and CAR[0,+4].
+- **Quiet days:** the script also computes the abnormal return for every trading day, flagged news or no-news, as the baseline.
+
+### Price-data quirks (handled in the script)
+
+- **Join error.** FNSPID's price files are two downloads joined between 2020-07-02 and 2020-07-06. Older prices aren't adjusted for later splits or dividends, which creates fake one-day crashes (AAPL −75%, TSLA −92%, AMZN and GOOG −95%). Older prices are rescaled by the split factor and the dividend adjustment factor.
+- **PFE.** The join date, plus one bad row on 2019-11-18, are set to missing. PFE's 2020 Upjohn spin-off adjustment can't be repaired exactly.
+- **Missing or short price files:**
+  - NVDA is stored as `nvda.csv`.
+  - GOOGL uses GOOG prices, because the GOOGL file stops in April 2020.
+  - META uses FB prices, which end in July 2020.
+  - CSCO prices end in April 2020 and BAC in July 2020, so news after those dates is dropped.
+
+## First look
+
+Across 2018–2023 there are 16,453 ticker news days and 11,007 no-news days.
+
+| | No news | News |
+|---|---:|---:|
+| Mean \|AR\| | 0.96% | 1.12% |
+| Std. dev. of AR | 1.49% | 1.79% |
+
+News days carry about 44% more abnormal-return variance. The average AR on news days is close to zero, as you'd expect before headlines are classed as good or bad news. Day −1 moves about as much as day 0, which fits date-only timestamps.
+
+News coverage is uneven: some tickers have news on nearly every trading day, while others have only a few years of coverage. So the no-news group isn't a random sample yet, and this comparison should be repeated within each ticker.
+
 **Example.** AAPL, event date 15 Dec 2023:
 
 | Market β | SMB β | HML β | AR(1d) | CAR(5d) |
@@ -60,10 +90,16 @@ The data files are not included in this repo.
 ```
 ├── 01_data_and_eda.ipynb          # prices, FF3 factors, event-study functions, news EDA
 ├── scripts/
-│   └── build_news_dataset.py      # streams + filters the 23 GB FNSPID news CSV
+│   ├── build_news_dataset.py      # streams + filters the 23 GB FNSPID news CSV
+│   └── compute_event_returns.py   # headline -> trading day, FF3 abnormal returns
 └── data/                          # not tracked
     ├── raw/Stock_price/full_history.zip
-    └── processed/news_2017_2023.parquet
+    ├── raw/ff3_daily.csv          # cached on first run
+    └── processed/
+        ├── news_2017_2023.parquet
+        ├── event_returns.parquet           # one row per (ticker, news day)
+        ├── headline_returns.parquet        # one row per headline
+        └── daily_abnormal_returns.parquet  # every trading day, has_news flag
 ```
 
 ## Setup
@@ -89,7 +125,13 @@ python scripts/build_news_dataset.py
 
 The script streams the full 23 GB news CSV over HTTP and keeps only the 20 tickers for 2017–2023. It saves date, title, ticker (plus `Original_symbol`), URL, publisher and `Text_snippet`, which is the first 500 characters of the article, ready for later sentiment work. The output is a small parquet file in `data/processed/`, and the raw CSV is never written to disk. A dropped connection resumes from the same byte. A full pass takes about 30 minutes at ~13 MB/s.
 
-**3. Fama–French factors.** The notebook downloads these from the Kenneth French site when it runs.
+**3. Abnormal returns.** Compute them with:
+
+```bash
+python scripts/compute_event_returns.py
+```
+
+This takes about 1.5 minutes. On its first run it downloads the Fama–French factors and caches them in `data/raw/ff3_daily.csv`.
 
 **4. Run the notebook.** Open `01_data_and_eda.ipynb`. First update `PROJECT_ROOT` in the price-loading cell to point at your clone.
 
@@ -98,9 +140,11 @@ The script streams the full 23 GB news CSV over HTTP and keeps only the 20 ticke
 - [x] Price loading, return calculations, market-adjusted returns
 - [x] FF3 estimation and event-window abnormal returns (single and rolling)
 - [x] Full-coverage news extraction pipeline
-- [ ] Map headline dates to trading days (date-only timestamps; weekend and holiday news rolls forward)
-- [ ] Compute AR / CAR for every headline
-- [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher, headline type or sentiment?
+- [x] Map headline dates to trading days (date-only timestamps; weekend and holiday news rolls forward)
+- [x] Compute AR / CAR for every headline, plus a daily no-news baseline
+- [ ] Compare news and quiet days within each ticker and year (coverage is uneven)
+- [ ] Sign the news (headline sentiment) and test directional ARs
+- [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher or headline type?
 
 ## Citation
 
