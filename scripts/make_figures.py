@@ -9,7 +9,10 @@ Make the project's figures (PNG, dpi=200) in figures/.
     by_company.png        news-to-quiet ratio per ticker
     periods_years.png     news-to-quiet ratio by period and calendar year
     sentiment.png         cumulative AR by news tone; day-0 AR by score quintile
-                          (needs score_sentiment.py output; skipped otherwise)
+    sentiment_by_company.png   day-0 positive-minus-negative gap per ticker
+    sentiment_periods.png      the same gap by period and calendar year
+                          (sentiment charts need score_sentiment.py output;
+                           skipped otherwise)
 
 Reads the processed data (read only); run compute_event_returns.py first.
 
@@ -28,6 +31,7 @@ import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+import statsmodels.formula.api as smf  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap, LogNorm  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -65,6 +69,8 @@ SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7
 POS = "#257de0"
 NEG = "#ec4647"
 NEUTRAL = "#8a8a8a"
+SENT_DIR = cer.PROCESSED_DIR / "sentiment"
+MIN_TONE_DAYS = 10          # tone gap needs this many positive and negative days
 UNRELIABLE_QUIET = 50      # by-company: fewer quiet days than this is flagged
 
 plt.rcParams.update({
@@ -465,15 +471,127 @@ def fig_periods_years():
 # 8. sentiment: good vs bad news
 # ---------------------------------------------------------------------------
 
-def fig_sentiment():
-    """Cumulative AR by tone of the news day, and day-0 AR by score quintile."""
-    sent_dir = cer.PROCESSED_DIR / "sentiment"
+def sentiment_events():
+    """In-sample news days with a day-0 AR, joined to their FinBERT tone."""
     ev = pd.read_parquet(cer.PROCESSED_DIR / "event_returns.parquet")
     ev = ev[ev["in_sample"] & ev["ar_0"].notna()]
-    se = pd.read_parquet(sent_dir / "event_sentiment.parquet").drop(columns="in_sample")
+    se = pd.read_parquet(SENT_DIR / "event_sentiment.parquet").drop(columns="in_sample")
     df = ev.merge(se, on=["ticker", "event_date"], how="inner", validate="1:1")
     df["tone"] = np.select([df["net_tone"] > 0, df["net_tone"] < 0],
                            ["positive", "negative"], "neutral")
+    return df
+
+
+def tone_gap(g):
+    """Day-0 mean AR on positive minus negative days (%), 95% CI with SEs
+    clustered by date (within one ticker each date is its own cluster)."""
+    d = g[g["tone"].isin(["positive", "negative"])]
+    d = d.assign(y=d["ar_0"] * 100, is_pos=(d["tone"] == "positive").astype(float))
+    n_pos, n_neg = int(d["is_pos"].sum()), int((1 - d["is_pos"]).sum())
+    if min(n_pos, n_neg) < MIN_TONE_DAYS:
+        return np.nan, np.nan, np.nan, n_pos, n_neg
+    fit = smf.ols("y ~ is_pos", data=d).fit(cov_type="cluster",
+                                            cov_kwds={"groups": d["event_date"]})
+    lo, hi = fit.conf_int().loc["is_pos"]
+    return fit.params["is_pos"], lo, hi, n_pos, n_neg
+
+
+def gap_bars(ax, pos, res, horizontal=False):
+    """Bars of the tone gap; hatched where the 95% CI includes 0."""
+    weak = ((res["lo"] <= 0) & (res["hi"] >= 0)).to_numpy()
+    bar = ax.barh if horizontal else ax.bar
+    size = {"height": 0.62} if horizontal else {"width": 0.6}
+    # draw only the kinds present, so the legend never shows an empty entry
+    if (~weak).any():
+        bar(pos[~weak], res.loc[~weak, "gap"], color=POS, label="95% interval excludes 0",
+            **size)
+    if weak.any():
+        bar(pos[weak], res.loc[weak, "gap"], color="white", edgecolor=POS, hatch="////", lw=1,
+            label="95% interval includes 0: no clear difference", **size)
+    err = [res["gap"] - res["lo"], res["hi"] - res["gap"]]
+    if horizontal:
+        ax.errorbar(res["gap"], pos, xerr=err, fmt="none", ecolor=TEXT, elinewidth=1, capsize=2)
+        ax.axvline(0, color=TEXT, lw=1)
+    else:
+        ax.errorbar(pos, res["gap"], yerr=err, fmt="none", ecolor=TEXT, elinewidth=1.2, capsize=4)
+        ax.axhline(0, color=TEXT, lw=1)
+    return weak
+
+
+def fig_sentiment_by_company():
+    df = sentiment_events()
+    res = pd.DataFrame([(t, *tone_gap(df[df["ticker"] == t])) for t in ORDER],
+                       columns=["ticker", "gap", "lo", "hi", "n_pos", "n_neg"])
+    pooled = tone_gap(df)
+
+    fig, ax = plt.subplots(figsize=(8.5, 7.2))
+    y = np.arange(len(res))[::-1]
+    res["ci_includes_0"] = gap_bars(ax, y, res, horizontal=True)
+    ax.axvline(pooled[0], color=TEXT_2, lw=1, ls="--")
+    ax.text(pooled[0] + 0.03, y[0] + 0.75, f"All 20 pooled: {pooled[0]:+.2f}", ha="left",
+            va="center", fontsize=8, color=TEXT_2)
+    xmin = min(res["lo"].min(), 0) - 0.05
+    xmax = res["hi"].max() + 0.05
+    for yi, (_, r) in zip(y, res.iterrows()):
+        ax.text(xmax + 0.03, yi, f"{r['gap']:+.2f}   +{r['n_pos']} / −{r['n_neg']}",
+                va="center", fontsize=8, color=TEXT)
+    ax.set_yticks(y, [f"{t}  ·  {SECTOR_OF[t]}" for t in res["ticker"]])
+    ax.set_xlim(xmin, xmax)
+    ax.set_ylim(-0.7, y[0] + 1.2)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("Day-0 mean AR, positive news days minus negative news days (percentage points)")
+    ax.legend(loc="upper left", bbox_to_anchor=(0, -0.08), ncol=2)
+    ax.set_title("Good news vs bad news, company by company", pad=22)
+    subtitle(ax, "2018–2023. Whiskers: 95% CI. Right: the gap, then positive / negative "
+                 "news days. Dashed line: all 20 companies pooled.")
+    save(fig, "sentiment_by_company.png")
+    return res, pooled
+
+
+def fig_sentiment_periods():
+    df = sentiment_events()
+    dates = df["event_date"]
+    groups = {
+        "period": [(n.split(" ", 1)[1], dates.between(a, b)) for n, a, b in cp.PERIODS],
+        "year": [(str(y), dates.dt.year == y) for y in range(2018, 2024)],
+    }
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5), sharey=True,
+                             gridspec_kw={"width_ratios": [4, 6]})
+    out = {}
+    for ax, (kind, labels) in zip(axes, groups.items()):
+        res = pd.DataFrame(
+            [(lab, *tone_gap(df[m]), df.loc[m, "ticker"].nunique()) for lab, m in labels],
+            columns=["group", "gap", "lo", "hi", "n_pos", "n_neg", "cos"])
+        x = np.arange(len(res))
+        res["ci_includes_0"] = gap_bars(ax, x, res)
+        out[kind] = res
+        ax.set_xticks(x, [f"{g}\n+{p:,}\n−{n:,}\n{c}/20 cos"
+                          for g, p, n, c in zip(res["group"], res["n_pos"], res["n_neg"],
+                                                res["cos"])], fontsize=8)
+        ax.grid(axis="x", visible=False)
+        ax.set_title("By period" if kind == "period" else "By calendar year",
+                     fontsize=10, pad=6)
+    seen = {}
+    for a in axes:
+        for h, lab in zip(*a.get_legend_handles_labels()):
+            seen.setdefault(lab, h)
+    fig.legend(seen.values(), seen.keys(), loc="lower left", bbox_to_anchor=(0.06, -0.12),
+               ncol=2, frameon=False)
+    axes[0].set_ylabel("Day-0 mean AR, positive minus negative days (pp)")
+    axes[0].set_ylim(0, max(r["hi"].max() for r in out.values()) * 1.1)
+    fig.suptitle("Did good and bad news move stocks apart more in some periods?", x=0.06,
+                 ha="left", fontsize=11, fontweight="bold", y=1.04)
+    fig.text(0.06, 0.94, "All 20 companies, pooled; whiskers: 95% CI, SEs clustered by date. "
+             "Below each bar: positive / negative news days, and how many companies\nhave news "
+             "in that window. News coverage changes over time (see the coverage map), so the "
+             "mix of companies differs between bars.", color=TEXT_2, fontsize=8.5)
+    save(fig, "sentiment_periods.png")
+    return out
+
+
+def fig_sentiment():
+    """Cumulative AR by tone of the news day, and day-0 AR by score quintile."""
+    df = sentiment_events()
 
     offsets = list(cer.EVENT_OFFSETS)
     cols = [f"ar_{cer.off(h)}" for h in offsets]
@@ -549,10 +667,16 @@ def main():
     fig_news_vs_quiet()
     res = fig_by_company()
     py = fig_periods_years()
-    if (cer.PROCESSED_DIR / "sentiment" / "event_sentiment.parquet").exists():
+    if (SENT_DIR / "event_sentiment.parquet").exists():
         cum, quint = fig_sentiment()
+        sc, pooled = fig_sentiment_by_company()
+        sp = fig_sentiment_periods()
         print("\nsentiment cumulative AR:", {k: np.round(v, 3) for k, v in cum.items()})
         print("day-0 AR by quintile:", np.round(quint.to_numpy(), 3))
+        print("tone gap pooled:", np.round(pooled, 3))
+        print(sc.round(3).to_string(index=False))
+        for v in sp.values():
+            print(v.round(3).to_string(index=False))
 
     print("\npriced-in profile (all):", np.round(m_all, 3), "| isolated:",
           np.round(m_iso, 3), f"(n={n_iso}) | quiet {quiet:.3f}")

@@ -146,6 +146,14 @@ These three also rest on few quiet days (87, 39 and 82). Every other period and 
 
 ![Sentiment](figures/sentiment.png)
 
+**Good news vs bad news, by company.** Each bar is the day-0 gap between positive and negative news days for one company. The gap is positive for all 20 companies and clear for 11 of them. It's largest for TSLA (+2.05 points) and BA (+1.03), and close to zero for the banks (JPM, BAC), the retailers (WMT, COST) and the oil companies (XOM, CVX). Hatched bars are those whose 95% interval includes 0. META rests on only 56 positive or negative days.
+
+![Sentiment by company](figures/sentiment_by_company.png)
+
+**Good news vs bad news, by period and year.** The same gap with all companies pooled. It's clear in every period and every year. It was largest during COVID (+0.72) and in 2020 (+0.66), and smallest between COVID and the AI boom (+0.31) and in 2021 (+0.27). News coverage changes over time, so each bar mixes a different set of companies (10 to 19 of 20).
+
+![Sentiment by period and year](figures/sentiment_periods.png)
+
 **Example.** AAPL, event date 15 Dec 2023:
 
 | Market β | SMB β | HML β | AR(1d) | CAR(5d) |
