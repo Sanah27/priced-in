@@ -10,6 +10,18 @@ Before you start, refresh the scorecard from the project root:
 python governance/quality_checks.py
 ```
 
+## Quick start: open the ready-made project
+
+[`powerbi/QualityDashboard.pbip`](powerbi/QualityDashboard.pbip) is a Power BI Project (text files) that already has both tables, the measures below and the finished page.
+
+1. Open **Power BI Desktop** (a 2024 or later version), then **File → Open** and pick `governance\powerbi\QualityDashboard.pbip`.
+   - If it says the report format is not supported, turn on **File → Options and settings → Options → Preview features → Power BI Project (.pbip) save option** and **Store reports using enhanced metadata format (PBIR)**, restart, and open it again.
+2. The CSV folder is a parameter, `ProjectFolder`, preset to this project's path. If your copy is somewhere else, go to **Home → Transform data → Edit parameters** and change it.
+3. Click **Home → Refresh**.
+4. **File → Save as** `governance\quality_dashboard.pbix` if you also want a single-file copy. Then take the screenshot (section 4).
+
+This project was written by hand, not saved from Power BI, and has not been opened in Power BI Desktop yet. If something fails to load, the error message names the file. Sections 1–3 build the same page from scratch.
+
 ## 1. Load the two files
 
 1. **Home → Get data → Text/CSV**, then pick `governance\quality_scorecard.csv`.
@@ -50,8 +62,10 @@ Checks with failing rows = CALCULATE ( [Checks], Scorecard[rows_failed] > 0 )
 Then select the `Issues` table and create:
 
 ```DAX
-Issues = COUNTROWS ( Issues )
+Issue count = COUNTROWS ( Issues )
 ```
+
+The measure can't be called `Issues`, because Power BI doesn't let a measure share a table's name.
 
 Format the rates as percentages:
 - Click **Overall pass rate**, then **Measure tools → Format: Percentage**, with 1 decimal place.
@@ -78,7 +92,7 @@ Row pass rate = DIVIDE ( SUM ( Scorecard[rows_passed] ), SUM ( Scorecard[rows_te
    - Format → Slicer settings → **Style: Tile** or **Dropdown**.
    - It filters the two cards, the bar chart and the table. It does not filter the donut, because the issue log has no dataset column.
 6. **Donut, issues by status.** Add a **Donut chart**.
-   - *Legend*: `Issues[status]`. *Values*: **Issues**.
+   - *Legend*: `Issues[status]`. *Values*: **Issue count**.
    - Format → Detail labels → **Label contents: Category, data value**.
    - Optionally drag `Issues[id]` and `Issues[issue]` to *Tooltips*.
 

@@ -16,3 +16,8 @@ desktop.ini
 
 # Isolated environment for FinBERT sentiment scoring
 .venv-sentiment/
+.venv-alpaca/
+
+# Power BI project: local cache and per-user settings (the .pbip/.pbix themselves are tracked)
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
