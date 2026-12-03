@@ -204,6 +204,7 @@ The data files are not included in this repo.
 │   ├── score_sentiment.py         # FinBERT headline scores (runs in .venv-sentiment)
 │   └── sentiment_returns.py       # abnormal returns by news tone
 ├── figures/                       # charts embedded below
+├── governance/                    # data dictionary, quality checks, issue log, lineage, policies
 ├── .venv-sentiment/               # not tracked: isolated torch + transformers env
 └── data/                          # not tracked
     ├── raw/Stock_price/full_history.zip
@@ -294,6 +295,27 @@ For each headline, the score is P(positive) − P(negative), from −1 to +1. A 
 
 **6. Run the notebook.** Open `01_data_and_eda.ipynb`. First update `PROJECT_ROOT` in the price-loading cell to point at your clone.
 
+## Governance
+
+[`governance/`](governance/) documents the data and checks it. Everything in it is built from what the pipeline actually does and the problems found along the way.
+
+| File | What it is |
+|---|---|
+| [`data_dictionary.csv`](governance/data_dictionary.csv) | Every field in the news, price, factor, returns and sentiment datasets: type, meaning, source, allowed values or observed range, and whether it can be null (with the reason). |
+| [`quality_checks.py`](governance/quality_checks.py) | 31 completeness, uniqueness, validity and consistency checks on the real `data/` files. Writes `quality_scorecard.csv`. |
+| [`quality_scorecard.csv`](governance/quality_scorecard.csv) | One row per check: dataset, dimension, rows tested and passed, pass rate (0–1), status. |
+| [`issue_log.csv`](governance/issue_log.csv) | 14 data issues: how each was found, its root cause, the fix, status, and the file or commit. |
+| [`lineage.md`](governance/lineage.md) | Diagram and table showing how the raw FNSPID, Yahoo, Fama–French and FinBERT inputs flow through each script to the results. |
+| [`classification_retention.md`](governance/classification_retention.md) | Sensitivity, licences (FNSPID, Yahoo, FinBERT), access and retention. These are project policies, not formal regulatory compliance. |
+
+Latest run: 24 checks pass and 7 fail on rows for documented reasons (status KNOWN, linked to an issue), with no unexpected failures. The largest known gaps are date-only timestamps (I-10) and FNSPID's news-coverage holes (I-06). Run it with `python governance/quality_checks.py`; it exits with code 1 if any check fails unexpectedly.
+
+## Quality dashboard
+
+A Power BI page built from `quality_scorecard.csv` and `issue_log.csv`. It shows the overall pass rate, the number of checks, pass rate by quality dimension, a table of checks with failing rows, a dataset slicer, and issues by status. [`governance/powerbi_steps.md`](governance/powerbi_steps.md) has the build steps and DAX measures.
+
+![Quality dashboard](governance/quality_dashboard.png)
+
 ## Status
 
 - [x] Price loading, return calculations, market-adjusted returns
@@ -306,6 +328,8 @@ For each headline, the score is P(positive) − P(negative), from −1 to +1. A 
 - [x] Period comparison (COVID, AI boom, calendar years) and figures
 - [x] Audit: the news gaps are in FNSPID's source file, not the pipeline
 - [x] Sign the news: FinBERT headline scoring and directional ARs, with robustness checks
+- [x] Governance: data dictionary, quality checks and scorecard, issue log, lineage, data policies
+- [ ] Power BI quality dashboard (steps in `governance/powerbi_steps.md`)
 - [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher or headline type?
 
 **Not planned:** filling the news-coverage holes from a non-FNSPID source. Mixing in a second news feed with different publishers and timing would make news days inconsistent across tickers and years, so the holes are flagged (`in_coverage`) instead.

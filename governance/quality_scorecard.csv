@@ -1,0 +1,32 @@
+dataset,check,dimension,rows_tested,rows_passed,rows_failed,pass_rate,status,issue_id,run_date
+news,"required fields present (date, title, ticker, URL)",completeness,124638,124638,0,1.0,PASS,,2026-12-03
+news,article text snippet present,completeness,124638,106595,18043,0.855236,KNOWN,I-12,2026-12-03
+news,no duplicate headlines (ticker + date + normalised title),uniqueness,124638,124638,0,1.0,PASS,,2026-12-03
+news,ticker is one of the 20 study tickers,validity,124638,124638,0,1.0,PASS,,2026-12-03
+news,no leftover GOOG or FB tickers,validity,124638,124638,0,1.0,PASS,,2026-12-03
+news,"GOOG/FB rows mapped to GOOGL/META, others unchanged",consistency,124638,124638,0,1.0,PASS,,2026-12-03
+news,date within 2017-01-01 to 2023-12-31,validity,124638,124638,0,1.0,PASS,,2026-12-03
+news,timestamp has a time of day (not 00:00 UTC),validity,124638,336,124302,0.002695,KNOWN,I-10,2026-12-03
+news,every headline is mapped to a trading day (in headline_returns),completeness,124638,124624,14,0.999887,KNOWN,I-11,2026-12-03
+prices,"one row per ticker and date (raw files, 2016-2023)",uniqueness,40223,40223,0,1.0,PASS,,2026-12-03
+prices,"adjusted close present and positive (raw files, 2016-2023)",validity,40223,40223,0,1.0,PASS,,2026-12-03
+prices,no missing trading days vs the FF3 calendar (2016-2023),completeness,40240,40223,17,0.999577,KNOWN,I-11,2026-12-03
+returns,"daily return present, apart from deliberately nulled rows",completeness,178373,178373,0,1.0,PASS,,2026-12-03
+prices,known bad PFE returns are nulled,consistency,3,3,0,1.0,PASS,,2026-12-03
+returns,|daily return| <= 50% where used (2016-12-15 on),validity,35460,35460,0,1.0,PASS,,2026-12-03
+returns,|daily return| <= 50% over each file's full history,validity,178370,178363,7,0.99996,KNOWN,I-14,2026-12-03
+prices,no fake jump at the July 2020 price-file join (|ret| < 20%),consistency,17,17,0,1.0,PASS,,2026-12-03
+returns,one row per ticker and news day (event_returns),uniqueness,18224,18224,0,1.0,PASS,,2026-12-03
+returns,one row per ticker and trading day (daily_abnormal_returns),uniqueness,178373,178373,0,1.0,PASS,,2026-12-03
+returns,2018-2023 news days have a day-0 abnormal return,completeness,16495,16494,1,0.999939,KNOWN,I-08,2026-12-03
+returns,every news day is flagged has_news in the daily file,consistency,18224,18224,0,1.0,PASS,,2026-12-03
+returns,news days fall inside a news-coverage month,consistency,18224,18224,0,1.0,PASS,,2026-12-03
+returns,2018-2023 trading days inside news coverage,completeness,30163,18781,11382,0.62265,KNOWN,I-06,2026-12-03
+returns,event day is a trading day 0-5 days after the headline date,validity,124624,124624,0,1.0,PASS,,2026-12-03
+returns,n_headlines equals headlines per news day,consistency,18224,18224,0,1.0,PASS,,2026-12-03
+returns,"CAR[0,+1] equals AR(0) + AR(+1)",consistency,18221,18221,0,1.0,PASS,,2026-12-03
+sentiment,one score row per distinct title,uniqueness,94174,94174,0,1.0,PASS,,2026-12-03
+sentiment,every headline has a FinBERT score,completeness,124624,124624,0,1.0,PASS,,2026-12-03
+sentiment,"probabilities sum to 1, score = p_pos - p_neg, label = argmax",validity,94174,94174,0,1.0,PASS,,2026-12-03
+sentiment,label counts add up to n_headlines; net_tone consistent,consistency,18224,18224,0,1.0,PASS,,2026-12-03
+sentiment,news days match event_returns one-to-one,consistency,18224,18224,0,1.0,PASS,,2026-12-03
