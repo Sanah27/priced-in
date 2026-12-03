@@ -312,7 +312,7 @@ Latest run: 24 checks pass and 7 fail on rows for documented reasons (status KNO
 
 ## Quality dashboard
 
-A Power BI page built from `quality_scorecard.csv` and `issue_log.csv`. It shows the overall pass rate, the number of checks, pass rate by quality dimension, a table of checks with failing rows, a dataset slicer, and issues by status. Open [`governance/powerbi/QualityDashboard.pbip`](governance/powerbi/QualityDashboard.pbip) in Power BI Desktop for the ready-made page. [`governance/powerbi_steps.md`](governance/powerbi_steps.md) has the steps to open it or rebuild it from scratch, and the DAX measures.
+A Power BI page built from `quality_scorecard.csv` and `issue_log.csv`. It shows the overall pass rate, the number of checks, pass rate by quality dimension, a table of checks with failing rows, a dataset slicer, and issues by status. Open [`governance/powerbi/QualityDashboard.pbip`](governance/powerbi/QualityDashboard.pbip) in Power BI Desktop for the ready-made page. First set the `ProjectFolder` parameter (**Home → Transform data → Edit parameters**) to the folder you cloned this repo into; it ships as the placeholder `C:\path\to\priced-in`. Then press **Refresh**. [`governance/powerbi_steps.md`](governance/powerbi_steps.md) has the steps to open it or rebuild it from scratch, and the DAX measures.
 
 ![Quality dashboard](governance/quality_dashboard.png)
 

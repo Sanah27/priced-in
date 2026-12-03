@@ -16,8 +16,8 @@ python governance/quality_checks.py
 
 1. Open **Power BI Desktop** (a 2024 or later version), then **File → Open** and pick `governance\powerbi\QualityDashboard.pbip`.
    - If it says the report format is not supported, turn on **File → Options and settings → Options → Preview features → Power BI Project (.pbip) save option** and **Store reports using enhanced metadata format (PBIR)**, restart, and open it again.
-2. The CSV folder is a parameter, `ProjectFolder`, preset to this project's path. If your copy is somewhere else, go to **Home → Transform data → Edit parameters** and change it.
-3. Click **Home → Refresh**.
+2. **Set the data folder before refreshing.** The CSV folder is a parameter, `ProjectFolder`, which ships as the placeholder `C:\path\to\priced-in`. Go to **Home → Transform data → Edit parameters** and set it to your clone's root folder, the one that contains `governance\`, with no trailing backslash.
+3. Click **Home → Refresh**. A "could not find file" error means `ProjectFolder` is still wrong.
 4. **File → Save as** `governance\quality_dashboard.pbix` if you also want a single-file copy. Then take the screenshot (section 4).
 
 This project was written by hand, not saved from Power BI, and has not been opened in Power BI Desktop yet. If something fails to load, the error message names the file. Sections 1–3 build the same page from scratch.

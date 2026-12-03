@@ -1,2 +1,2 @@
-expression ProjectFolder = "C:\Users\Sanah Iftikhar\OneDrive\Desktop\Project Quant" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+expression ProjectFolder = "C:\path\to\priced-in" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	annotation PBI_ResultType = Text
