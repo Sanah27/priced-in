@@ -1,0 +1,80 @@
+table Scorecard
+
+	measure Checks = COUNTROWS ( Scorecard )
+		formatString: 0
+
+	measure 'Overall pass rate' = AVERAGE ( Scorecard[pass_rate] )
+		formatString: 0.0%
+
+	measure 'Checks with failing rows' = CALCULATE ( [Checks], Scorecard[rows_failed] > 0 )
+		formatString: 0
+
+	measure 'Row pass rate' = DIVIDE ( SUM ( Scorecard[rows_passed] ), SUM ( Scorecard[rows_tested] ) )
+		formatString: 0.00%
+
+	column dataset
+		dataType: string
+		summarizeBy: none
+		sourceColumn: dataset
+
+	column check
+		dataType: string
+		summarizeBy: none
+		sourceColumn: check
+
+	column dimension
+		dataType: string
+		summarizeBy: none
+		sourceColumn: dimension
+
+	column rows_tested
+		dataType: int64
+		formatString: #,0
+		summarizeBy: sum
+		sourceColumn: rows_tested
+
+	column rows_passed
+		dataType: int64
+		formatString: #,0
+		summarizeBy: sum
+		sourceColumn: rows_passed
+
+	column rows_failed
+		dataType: int64
+		formatString: #,0
+		summarizeBy: sum
+		sourceColumn: rows_failed
+
+	column pass_rate
+		dataType: double
+		formatString: 0.00%
+		summarizeBy: none
+		sourceColumn: pass_rate
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	column issue_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: issue_id
+
+	column run_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: run_date
+
+	partition Scorecard = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(ProjectFolder & "\governance\quality_scorecard.csv"), [Delimiter = ",", Columns = 10, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+			    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+			    Typed = Table.TransformColumnTypes(Headers, {{"dataset", type text}, {"check", type text}, {"dimension", type text}, {"rows_tested", Int64.Type}, {"rows_passed", Int64.Type}, {"rows_failed", Int64.Type}, {"pass_rate", type number}, {"status", type text}, {"issue_id", type text}, {"run_date", type date}}, "en-US")
+			in
+			    Typed
+
+	annotation PBI_ResultType = Table

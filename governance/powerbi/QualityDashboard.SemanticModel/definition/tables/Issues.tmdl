@@ -1,0 +1,62 @@
+table Issues
+
+	measure 'Issue count' = COUNTROWS ( Issues )
+		formatString: 0
+
+	column id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: id
+
+	column date_recorded
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: date_recorded
+
+	column issue
+		dataType: string
+		summarizeBy: none
+		sourceColumn: issue
+
+	column dimension
+		dataType: string
+		summarizeBy: none
+		sourceColumn: dimension
+
+	column how_found
+		dataType: string
+		summarizeBy: none
+		sourceColumn: how_found
+
+	column root_cause
+		dataType: string
+		summarizeBy: none
+		sourceColumn: root_cause
+
+	column fix
+		dataType: string
+		summarizeBy: none
+		sourceColumn: fix
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	column file_or_commit
+		dataType: string
+		summarizeBy: none
+		sourceColumn: file_or_commit
+
+	partition Issues = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(ProjectFolder & "\governance\issue_log.csv"), [Delimiter = ",", Columns = 9, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+			    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+			    Typed = Table.TransformColumnTypes(Headers, {{"id", type text}, {"date_recorded", type date}, {"issue", type text}, {"dimension", type text}, {"how_found", type text}, {"root_cause", type text}, {"fix", type text}, {"status", type text}, {"file_or_commit", type text}}, "en-US")
+			in
+			    Typed
+
+	annotation PBI_ResultType = Table

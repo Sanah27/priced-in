@@ -1,0 +1,16 @@
+{
+  "name": "CY24SU10",
+  "dataColors": [
+    "#257DE0",
+    "#F47230",
+    "#2A9D8F",
+    "#8A5CC2",
+    "#E0A100",
+    "#D64550",
+    "#5C7080",
+    "#1757AC"
+  ],
+  "foreground": "#191919",
+  "background": "#FFFFFF",
+  "tableAccent": "#257DE0"
+}
