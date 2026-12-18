@@ -27,10 +27,20 @@ and days +1 to +4 (CAR[+1,+4]):
 For each: mean AR on positive and negative days, their difference (t-stat
 clustered by date), and the slope of AR on the score (clustered by date).
 
+Versions (--version), matching score_sentiment.py --text:
+    title           data/processed/sentiment/                (default)
+    title_snippet   data/processed/sentiment_title_snippet/
+Each reads and writes its own folder. For title_snippet it also writes
+compare_with_title.csv: the positive-minus-negative gaps of both versions
+side by side (needs the title version's robustness.csv). The mover filter
+always matches on the headline title.
+
 Usage:
     python scripts/sentiment_returns.py
+    python scripts/sentiment_returns.py --version title_snippet
 """
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -41,7 +51,11 @@ import statsmodels.formula.api as smf
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROCESSED = PROJECT_ROOT / "data" / "processed"
-SENT_DIR = PROCESSED / "sentiment"
+SENT_DIRS = {
+    "title": PROCESSED / "sentiment",
+    "title_snippet": PROCESSED / "sentiment_title_snippet",
+}
+SENT_DIR = SENT_DIRS["title"]       # set from --version in main()
 
 WINDOWS = ["ar_m1", "ar_0", "ar_p1", "ar_p2", "ar_p3", "ar_p4", "car_0_1", "car_0_4"]
 ROBUST_WINDOWS = {"day -1": "ar_m1", "day 0": "ar_0", "days +1 to +4": "car_p1_p4"}
@@ -166,7 +180,24 @@ def robustness_rows(name, df):
     return rows
 
 
+def compare_with_title(rob):
+    """Gaps of this version next to the title-only version's."""
+    base = pd.read_csv(SENT_DIRS["title"] / "robustness.csv")
+    keep = ["version", "window", "pos_minus_neg_%", "diff_t", "slope_%", "slope_t"]
+    both = base[keep].merge(rob[keep], on=["version", "window"],
+                            suffixes=("_title", "_title_snippet"))
+    both.to_csv(SENT_DIR / "compare_with_title.csv", index=False)
+    return both
+
+
 def main():
+    global SENT_DIR
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--version", choices=list(SENT_DIRS), default="title")
+    args = ap.parse_args()
+    SENT_DIR = SENT_DIRS[args.version]
+    print(f"version: {args.version}  ({SENT_DIR.relative_to(PROJECT_ROOT)})\n")
+
     df = load()
     df["car_p1_p4"] = df[["ar_p1", "ar_p2", "ar_p3", "ar_p4"]].sum(axis=1, min_count=4)
     by_tone = mean_table(df, "tone")
@@ -205,6 +236,10 @@ def main():
                     values=["pos_minus_neg_%", "diff_t", "slope_%", "slope_t"])
              .reindex(list(ROBUST_WINDOWS)).round(3).to_string())
     print(rob.round(3).to_string(index=False))
+
+    if args.version != "title" and (SENT_DIRS["title"] / "robustness.csv").exists():
+        print("\nPositive minus negative news days (%), title only vs title + snippet")
+        print(compare_with_title(rob).round(3).to_string(index=False))
 
 
 if __name__ == "__main__":
