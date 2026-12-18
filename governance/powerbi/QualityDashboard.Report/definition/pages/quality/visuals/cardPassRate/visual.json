@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "cardPassRate",
   "position": {
-    "x": 16,
-    "y": 16,
+    "x": 196,
+    "y": 72,
     "z": 0,
-    "width": 300,
-    "height": 128,
+    "height": 100,
+    "width": 170,
     "tabOrder": 0
   },
   "visual": {
@@ -23,15 +23,48 @@
                       "Entity": "Scorecard"
                     }
                   },
-                  "Property": "Overall pass rate"
+                  "Property": "PASS checks"
                 }
               },
-              "queryRef": "Scorecard.Overall pass rate",
-              "nativeQueryRef": "Overall pass rate"
+              "queryRef": "Scorecard.PASS checks",
+              "nativeQueryRef": "PASS checks"
             }
           ]
         }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Scorecard"
+                  }
+                },
+                "Property": "PASS checks"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
       }
+    },
+    "objects": {
+      "categoryLabels": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "visualContainerObjects": {
       "title": [
@@ -47,7 +80,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Overall pass rate (average of checks)'"
+                  "Value": "'PASSED'"
                 }
               }
             }

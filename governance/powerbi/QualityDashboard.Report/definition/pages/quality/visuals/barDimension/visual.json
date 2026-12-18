@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "barDimension",
   "position": {
     "x": 16,
-    "y": 160,
+    "y": 184,
     "z": 3000,
-    "width": 616,
-    "height": 260,
+    "height": 200,
+    "width": 632,
     "tabOrder": 3000
   },
   "visual": {
@@ -27,7 +27,8 @@
                 }
               },
               "queryRef": "Scorecard.dimension",
-              "nativeQueryRef": "dimension"
+              "nativeQueryRef": "dimension",
+              "active": true
             }
           ]
         },
@@ -41,11 +42,11 @@
                       "Entity": "Scorecard"
                     }
                   },
-                  "Property": "Overall pass rate"
+                  "Property": "Average check pass rate"
                 }
               },
-              "queryRef": "Scorecard.Overall pass rate",
-              "nativeQueryRef": "Overall pass rate"
+              "queryRef": "Scorecard.Average check pass rate",
+              "nativeQueryRef": "Average check pass rate"
             }
           ]
         }
@@ -65,9 +66,23 @@
             },
             "direction": "Ascending"
           }
-        ],
-        "isDefaultSort": false
+        ]
       }
+    },
+    "objects": {
+      "labels": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "visualContainerObjects": {
       "title": [
@@ -83,22 +98,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Pass rate by quality dimension'"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    "objects": {
-      "labels": [
-        {
-          "properties": {
-            "show": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
+                  "Value": "'Average check pass rate by dimension (each check counts equally)'"
                 }
               }
             }

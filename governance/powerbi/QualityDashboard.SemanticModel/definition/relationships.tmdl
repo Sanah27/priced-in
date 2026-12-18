@@ -1,0 +1,4 @@
+relationship 3c17915d-03a6-87f5-3643-5e00eddec222
+	fromColumn: Scorecard.issue_id
+	toColumn: Issues.id
+

@@ -1,80 +1,117 @@
 table Scorecard
+	lineageTag: 7dee43c0-4db9-426b-b744-201d3f6f72b8
 
 	measure Checks = COUNTROWS ( Scorecard )
 		formatString: 0
+		lineageTag: b4842fee-33f6-4eda-8d28-774aa93964d4
 
-	measure 'Overall pass rate' = AVERAGE ( Scorecard[pass_rate] )
+	measure 'Average check pass rate' = AVERAGE ( Scorecard[pass_rate] )
 		formatString: 0.0%
+		lineageTag: 519654ed-c150-4c43-bd86-baa56db92a42
 
 	measure 'Checks with failing rows' = CALCULATE ( [Checks], Scorecard[rows_failed] > 0 )
 		formatString: 0
+		lineageTag: 84a024a3-db3e-41a3-b018-afa3810bc167
 
 	measure 'Row pass rate' = DIVIDE ( SUM ( Scorecard[rows_passed] ), SUM ( Scorecard[rows_tested] ) )
 		formatString: 0.00%
+		lineageTag: c0f626f4-63e0-4fb5-9732-ab1d3cf7795a
+
+	measure 'PASS checks' = CALCULATE(COUNTROWS(Scorecard), Scorecard[status] = "PASS") + 0
+		formatString: 0
+		lineageTag: e9d15974-ae63-43a7-addc-e10270bfd975
+
+	measure 'KNOWN checks' = CALCULATE(COUNTROWS(Scorecard), Scorecard[status] = "KNOWN") + 0
+		formatString: 0
+		lineageTag: ada467d4-bddf-46ef-82d2-6ab470143c9e
+
+	measure 'FAIL checks' = CALCULATE(COUNTROWS(Scorecard), Scorecard[status] = "FAIL") + 0
+		formatString: 0
+		lineageTag: 423d1506-624c-4838-87b0-3470f9d29ec4
+
+	measure 'Last run' = FORMAT ( MAX ( Scorecard[run_date] ), "yyyy-mm-dd" )
+		lineageTag: 8807c78c-f1a8-409c-b31f-17dd969da788
 
 	column dataset
 		dataType: string
+		lineageTag: 1749ec9d-1ba3-418c-b2d2-d9a85ab856b2
 		summarizeBy: none
 		sourceColumn: dataset
 
 	column check
 		dataType: string
+		lineageTag: 536661b7-782c-4f8d-9040-47ad9daa5831
 		summarizeBy: none
 		sourceColumn: check
 
 	column dimension
 		dataType: string
+		lineageTag: b0dc0536-adfc-42cb-9333-dae33485d72a
 		summarizeBy: none
 		sourceColumn: dimension
 
 	column rows_tested
 		dataType: int64
 		formatString: #,0
+		lineageTag: c1427327-0b72-4c86-ac9a-8875844a3b97
 		summarizeBy: sum
 		sourceColumn: rows_tested
 
 	column rows_passed
 		dataType: int64
 		formatString: #,0
+		lineageTag: 18c1fa80-2c9f-4759-b568-081508683960
 		summarizeBy: sum
 		sourceColumn: rows_passed
 
 	column rows_failed
 		dataType: int64
 		formatString: #,0
+		lineageTag: 1bb24c4a-2cb8-4d8f-8d7f-df979cb2c19a
 		summarizeBy: sum
 		sourceColumn: rows_failed
 
 	column pass_rate
 		dataType: double
-		formatString: 0.00%
-		summarizeBy: none
+		formatString: 0.000%
+		lineageTag: e53e48f7-d531-4d73-8597-42966abe5df5
+		summarizeBy: sum
 		sourceColumn: pass_rate
+
+		annotation SummarizationSetBy = Automatic
 
 	column status
 		dataType: string
+		lineageTag: 34b316d5-3f10-42fa-b404-19eab03eba8a
 		summarizeBy: none
 		sourceColumn: status
 
 	column issue_id
 		dataType: string
+		lineageTag: 82be60b4-da61-425d-8339-c0dffc26879f
 		summarizeBy: none
 		sourceColumn: issue_id
 
 	column run_date
 		dataType: dateTime
 		formatString: yyyy-mm-dd
+		lineageTag: aefb7117-ba33-4177-8a42-2cf2b6b1cd5b
 		summarizeBy: none
 		sourceColumn: run_date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	partition Scorecard = m
 		mode: import
 		source =
-			let
-			    Source = Csv.Document(File.Contents(ProjectFolder & "\governance\quality_scorecard.csv"), [Delimiter = ",", Columns = 10, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
-			    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-			    Typed = Table.TransformColumnTypes(Headers, {{"dataset", type text}, {"check", type text}, {"dimension", type text}, {"rows_tested", Int64.Type}, {"rows_passed", Int64.Type}, {"rows_failed", Int64.Type}, {"pass_rate", type number}, {"status", type text}, {"issue_id", type text}, {"run_date", type date}}, "en-US")
-			in
-			    Typed
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\governance\quality_scorecard.csv"),[Delimiter=",", Columns=10, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Headers, {{"dataset", type text}, {"check", type text}, {"dimension", type text}, {"rows_tested", Int64.Type}, {"rows_passed", Int64.Type}, {"rows_failed", Int64.Type}, {"pass_rate", type number}, {"status", type text}, {"issue_id", type text}, {"run_date", type date}}, "en-US")
+				in
+				    Typed
 
 	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

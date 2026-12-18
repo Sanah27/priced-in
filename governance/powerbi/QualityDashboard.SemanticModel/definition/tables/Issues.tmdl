@@ -1,62 +1,78 @@
 table Issues
+	lineageTag: ae8f2793-1e5b-4019-82c5-856c20bc72ee
 
 	measure 'Issue count' = COUNTROWS ( Issues )
 		formatString: 0
+		lineageTag: 3a24b85c-4272-4a1e-a233-54773a6d7e0d
 
 	column id
 		dataType: string
+		lineageTag: 2ea29ade-f72b-4705-80ff-19c2e916f587
 		summarizeBy: none
 		sourceColumn: id
 
 	column date_recorded
 		dataType: dateTime
 		formatString: yyyy-mm-dd
+		lineageTag: 5baba25f-5a21-4dcd-8e20-ad85be1a2593
 		summarizeBy: none
 		sourceColumn: date_recorded
 
+		annotation UnderlyingDateTimeDataType = Date
+
 	column issue
 		dataType: string
+		lineageTag: 86aea592-22cb-47bf-beb1-ad08b9f9c40f
 		summarizeBy: none
 		sourceColumn: issue
 
 	column dimension
 		dataType: string
+		lineageTag: 5291d501-0e46-4484-a1c1-f0dcc6db9c5c
 		summarizeBy: none
 		sourceColumn: dimension
 
 	column how_found
 		dataType: string
+		lineageTag: 43bcf9d9-e4a9-4669-80e1-d89209748675
 		summarizeBy: none
 		sourceColumn: how_found
 
 	column root_cause
 		dataType: string
+		lineageTag: 6408039d-d1d8-46b4-8dfd-e1b6491baf43
 		summarizeBy: none
 		sourceColumn: root_cause
 
 	column fix
 		dataType: string
+		lineageTag: 0568bac7-bd66-430c-8643-2d9a31e0dd08
 		summarizeBy: none
 		sourceColumn: fix
 
 	column status
 		dataType: string
+		lineageTag: 9356f9c5-41aa-47be-b549-f15a29680a2e
 		summarizeBy: none
 		sourceColumn: status
 
 	column file_or_commit
 		dataType: string
+		lineageTag: 6394cb1f-d5e8-4436-a509-2d44d455690f
 		summarizeBy: none
 		sourceColumn: file_or_commit
 
 	partition Issues = m
 		mode: import
 		source =
-			let
-			    Source = Csv.Document(File.Contents(ProjectFolder & "\governance\issue_log.csv"), [Delimiter = ",", Columns = 9, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
-			    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
-			    Typed = Table.TransformColumnTypes(Headers, {{"id", type text}, {"date_recorded", type date}, {"issue", type text}, {"dimension", type text}, {"how_found", type text}, {"root_cause", type text}, {"fix", type text}, {"status", type text}, {"file_or_commit", type text}}, "en-US")
-			in
-			    Typed
+				let
+				    Source = Csv.Document(File.Contents(ProjectFolder & "\governance\issue_log.csv"),[Delimiter=",", Columns=9, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Typed = Table.TransformColumnTypes(Headers, {{"id", type text}, {"date_recorded", type date}, {"issue", type text}, {"dimension", type text}, {"how_found", type text}, {"root_cause", type text}, {"fix", type text}, {"status", type text}, {"file_or_commit", type text}}, "en-US")
+				in
+				    Typed
 
 	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navigation
+

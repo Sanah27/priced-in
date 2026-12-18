@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "slicerDataset",
   "position": {
-    "x": 648,
-    "y": 16,
+    "x": 1010,
+    "y": 0,
     "z": 2000,
-    "width": 616,
-    "height": 128,
+    "height": 172,
+    "width": 254,
     "tabOrder": 2000
   },
   "visual": {
@@ -27,11 +27,32 @@
                 }
               },
               "queryRef": "Scorecard.dataset",
-              "nativeQueryRef": "dataset"
+              "nativeQueryRef": "dataset",
+              "active": true
             }
           ]
         }
       }
+    },
+    "objects": {
+      "general": [
+        {
+          "properties": {}
+        }
+      ],
+      "header": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "visualContainerObjects": {
       "title": [

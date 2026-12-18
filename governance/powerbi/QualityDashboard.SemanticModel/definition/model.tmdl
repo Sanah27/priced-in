@@ -5,3 +5,13 @@ model Model
 	dataAccessOptions
 		legacyRedirects
 		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["Issues","Scorecard","ProjectFolder"]
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table Issues
+ref table Scorecard
+

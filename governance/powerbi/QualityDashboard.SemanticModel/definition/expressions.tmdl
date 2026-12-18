@@ -1,2 +1,7 @@
 expression ProjectFolder = "C:\path\to\priced-in" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: ee0235ae-4487-4759-b27e-70abce23496b
+
 	annotation PBI_ResultType = Text
+
+	annotation PBI_NavigationStepName = Navigation
+
