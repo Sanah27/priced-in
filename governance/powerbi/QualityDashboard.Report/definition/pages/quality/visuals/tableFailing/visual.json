@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "tableFailing",
   "position": {
-    "x": 16,
-    "y": 452,
+    "x": 0,
+    "y": 401.25,
     "z": 5000,
-    "height": 268,
-    "width": 1248,
+    "height": 318.33333333333337,
+    "width": 1280,
     "tabOrder": 5000
   },
   "visual": {

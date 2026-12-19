@@ -12,7 +12,7 @@ For each news event (ticker *i*, event day 0):
 
    $$R_{i} - R_f = \alpha + \beta_{m}(R_m - R_f) + \beta_{s}\,\text{SMB} + \beta_{h}\,\text{HML} + \varepsilon$$
 
-   The 10-day gap before the event window keeps pre-event drift out of the betas.
+   The 9-day gap between the two windows (days −10 to −2) keeps pre-event drift out of the betas.
 2. **Event window.** Use those coefficients to predict the expected return on each of days −1 to +4.
 3. **Abnormal return.** Abnormal return (AR) = actual return − expected return. The project reports:
    - **AR** for each of days −1 to +4
@@ -58,6 +58,6 @@ News days are only compared with quiet days in months where the ticker has news 
 | Health Care | JNJ, PFE |
 | Industrials | BA |
 
-\* FNSPID files most Alphabet news under GOOG and older Meta news under FB. These are merged into GOOGL and META, and the symbol FNSPID used is kept in `Original_symbol`. Even after merging, META has only 431 headlines, all from 2020, so it's too thin for a reliable per-ticker result.
+\* FNSPID files most Alphabet news under GOOG and older Meta news under FB. These are merged into GOOGL and META, and the symbol FNSPID used is kept in `Original_symbol`. Even after merging, META has only 430 headlines, all from 2020, so it's too thin for a reliable per-ticker result.
 
 The analysis covers 2018–2023. Headlines from 2017 are kept only as a look-back buffer, so early-2018 days can be correctly classed as news or no-news days.

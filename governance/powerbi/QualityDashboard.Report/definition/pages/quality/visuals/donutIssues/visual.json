@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "donutIssues",
   "position": {
-    "x": 664,
-    "y": 184,
+    "x": 831.66666666666674,
+    "y": 183.33333333333334,
     "z": 4000,
-    "height": 260,
-    "width": 600,
+    "height": 235,
+    "width": 448.33333333333337,
     "tabOrder": 4000
   },
   "visual": {

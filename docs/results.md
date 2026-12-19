@@ -52,7 +52,7 @@ FinBERT scored every distinct headline (94,174): 61% neutral, 20% positive and 1
 | Days +1 to +4 | +0.07% | +0.03% | +0.01% |
 
 - **The news moves the price on the day itself.** Positive news days beat the factor model by about 0.23%, negative ones fall short by about 0.24%, and neutral days sit at zero (day-0 t-statistics: +9.6 and −8.1). The pattern is steady across score quintiles, from −0.34% in the most negative fifth to +0.25% in the most positive.
-- **No drift afterwards.** Over days +1 to +4, positive and negative days differ by −0.06% (t = −0.8), so nothing carries on after day 0. By this measure the news is priced in on the day.
+- **No drift afterwards.** Over days +1 to +4, positive and negative days differ by −0.06% (t = −0.8), so there is no detectable drift after day 0.
 - **A small day −1 effect** (+0.11%, t = 2.9). Headlines carry a date but no time, and news comes in runs, so this most likely reflects stories that broke the day before rather than the market seeing news early.
 
 **Chart.** On the left, the cumulative abnormal return from day −1 for positive, neutral and negative news days. Almost all of the move comes by day 0: about +0.30% for positive days and −0.28% for negative days. Positive days then stay flat. Negative days drift back by about 0.1 point over days +2 to +4, but the bands are wide and the change isn't statistically clear. On the right, the day-0 return rises steadily across the five groups of news days sorted by headline score.
@@ -113,7 +113,7 @@ AAPL, event date 15 Dec 2023 (the notebook's first design: AR(1d) and CAR(5d)):
 - [x] Audit: the news gaps are in FNSPID's source file, not the pipeline
 - [x] Sign the news: FinBERT headline scoring and directional ARs, with robustness checks
 - [x] Governance: data dictionary, quality checks and scorecard, issue log, lineage, data policies
-- [ ] Power BI quality dashboard (steps in `governance/powerbi_steps.md`)
+- [x] Power BI quality dashboard (steps in `governance/powerbi_steps.md`)
 - [ ] Aggregate analysis: do abnormal returns differ by ticker, publisher or headline type?
 
 **Not planned:** filling the news-coverage holes from a non-FNSPID source. Mixing in a second news feed with different publishers and timing would make news days inconsistent across tickers and years, so the holes are flagged (`in_coverage`) instead.

@@ -8,7 +8,8 @@ Does a news headline move a stock beyond what the market, size and value factors
 
 - **News days move about 53% more.** The typical abnormal move is 1.12% on news days against 0.73% on quiet days (mean |AR|; 16,494 news days and 2,285 quiet days, in months with news coverage). 18 of the 20 stocks show the same pattern.
 - **Good news minus bad news: +0.47% on day 0** (t = 12.7). Positive news days beat the factor model by about 0.23%, negative ones fall short by about 0.24%.
-- **No drift afterwards.** Over days +1 to +4 the gap is −0.06% (t = −0.8): the news is priced in on the day.
+- **No detectable drift afterwards.** Over days +1 to +4 the gap is −0.06% (t = −0.8), so the move happens on the day itself.
+- **The effect changes over time.** News days moved about 61% more than quiet days during COVID, the largest of any period, but only about 12% more in the AI boom, which isn't clearly different from quiet days (that period rests on 87 quiet days).
 - **A small day −1 effect** (+0.11%, t = 2.9). Headlines carry a date but no time, so this most likely reflects stories that broke the day before.
 
 ![Priced in](figures/priced_in.png)

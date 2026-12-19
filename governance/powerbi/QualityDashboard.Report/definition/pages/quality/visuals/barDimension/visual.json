@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "barDimension",
   "position": {
-    "x": 16,
-    "y": 184,
+    "x": 0,
+    "y": 201.66666666666669,
     "z": 3000,
-    "height": 200,
-    "width": 632,
+    "height": 158.33333333333334,
+    "width": 845,
     "tabOrder": 3000
   },
   "visual": {
@@ -61,7 +61,7 @@
                     "Entity": "Scorecard"
                   }
                 },
-                "Property": "Overall pass rate"
+                "Property": "Average check pass rate"
               }
             },
             "direction": "Ascending"
