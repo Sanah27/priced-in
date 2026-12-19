@@ -6,7 +6,7 @@ Does a news headline move a stock beyond what the market, size and value factors
 
 Read the full research write-up: [Priced In: How much does the news really move stocks?](https://medium.com/@sanah_27/priced-in-how-much-does-the-news-really-move-stocks-ce19c094f566)
 
-An empirical study of **118,694 financial headlines** on **20 US large-cap companies** across **eight GICS sectors**, 2018 to 2023.
+An empirical study of **118,807 financial headlines** collected for **20 US large-cap companies** across **eight GICS sectors**, 2018 to 2023. After removing duplicates across FNSPID's two news files and matching each headline to a trading day, **118,694** are used in the analysis.
 
 ## Key findings
 

@@ -652,8 +652,8 @@ def fig_sentiment():
                  x=0.06, ha="left", fontsize=11, fontweight="bold", y=1.04)
     fig.text(0.06, 0.94, f"2018–2023, {len(df):,} news days, 20 tickers. A day is positive "
              "(negative) if it has more positive (negative) headlines. Bands and whiskers: 95% CI.\n"
-             "Day 0 is shaded. Headlines carry a date but no time, so part of the day −1 move "
-             "is likely news that broke the day before.", color=TEXT_2, fontsize=8.5)
+             "Day 0 is shaded. Headlines carry a date but no time, so the timing of the day −1 move "
+             "relative to the news is ambiguous.", color=TEXT_2, fontsize=8.5)
     save(fig, "sentiment.png")
     return out, m
 
