@@ -1,9 +1,9 @@
 """
-Audit: are the news-coverage gaps ours or FNSPID's?
+Audit of the news-coverage gaps: compares FNSPID's raw file with our parquet.
 
 Streams the full nasdaq_exteral_data.csv from Hugging Face and parses it with
-Python's csv module (no pandas), so the counts are independent of the pandas
-parser used in build_news_dataset.py.
+Python's csv module, so the counts are independent of the pandas parser used
+in build_news_dataset.py.
 
 For AAPL, MSFT, AMZN, JPM and PFE it counts rows per year
     raw    every row with that Stock_symbol
@@ -16,7 +16,7 @@ MORE fields than the header; rows with FEWER fields are kept and padded with
 NaN. Both kinds are counted here, and each is checked for the audit tickers
 (in the Stock_symbol field and anywhere in the row text).
 
-Outputs (data/processed/audit/; existing results are not touched):
+Outputs (data/processed/audit/):
     coverage_by_year.csv   ticker, year, csv_raw, csv_clean, parquet
     bad_rows.csv           every malformed row: line number, field count,
                            tickers mentioned, first 300 characters

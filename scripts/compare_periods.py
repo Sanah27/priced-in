@@ -1,6 +1,6 @@
 """
-Did news move stocks differently before COVID, during COVID, in between,
-and during the AI boom?
+Compare news-day and quiet-day abnormal returns before COVID, during COVID,
+in between, and during the AI boom.
 
 Universe: the 10 companies with news coverage in every year 2018-2023
 (AMD, BA, COST, CVX, GOOGL, GS, INTC, NVDA, WMT, XOM). Only in-coverage

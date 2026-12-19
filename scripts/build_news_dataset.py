@@ -1,7 +1,7 @@
 """
 Stream FNSPID news CSVs from Hugging Face and keep only the headlines needed
-for the event study. Nothing large touches disk: each CSV is read over HTTP
-in blocks and filtered chunk by chunk.
+for the event study. Each CSV is read over HTTP in blocks and filtered
+chunk by chunk.
 
 Sources (FNSPID ships two news files):
     nasdaq    Stock_news/nasdaq_exteral_data.csv  ~23 GB, Nasdaq.com articles,
@@ -186,7 +186,7 @@ def stream(source):
                 & chunk["Article_title"].notna()
             ]
             if len(chunk):
-                # Truncate text immediately so full articles never pile up.
+                # Truncate article text to the snippet length.
                 chunk = add_snippet(chunk).assign(
                     Original_symbol=chunk["Stock_symbol"],
                     Stock_symbol=chunk["Stock_symbol"].replace(ALIAS_MAP),

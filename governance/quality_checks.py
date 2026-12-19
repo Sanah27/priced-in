@@ -1,5 +1,5 @@
 """
-Data-quality checks on the project's real data files (read only).
+Data-quality checks on the project's data files (read only).
 
 Runs completeness, uniqueness, validity and consistency checks on the news,
 price, returns and sentiment datasets under data/, and writes
@@ -22,8 +22,8 @@ Status
     FAIL    unexpected failure: investigate before using results
 
 Pipeline constants (ticker list, alias map, price-file join dates, nulled PFE
-dates, analysis period) are imported from the scripts, so the checks test
-the rules the pipeline actually applies.
+dates, analysis period) are imported from the scripts rather than
+redefined here.
 
 Inputs (read only)
     data/processed/news_2017_2023.parquet

@@ -11,7 +11,7 @@ the main conda environment's huggingface_hub / datasets stay untouched:
     .venv-sentiment/Scripts/python scripts/score_sentiment.py --text title_snippet # title + snippet
     .venv-sentiment/Scripts/python scripts/score_sentiment.py --text title_snippet --test 1000
 
-Two versions, each with its own output folder (neither overwrites the other):
+Two versions, each written to its own output folder:
     title           the headline alone, max_length 64
                     -> data/processed/sentiment/
     title_snippet   headline + ". " + Text_snippet (first 500 characters of the
