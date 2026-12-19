@@ -4,13 +4,17 @@
 
 Does a news headline move a stock beyond what the market, size and value factors already explain? Or is the information priced in before anyone can trade on it?
 
+Read the full research write-up: [Priced In: How much does the news really move stocks?](https://medium.com/@sanah_27/priced-in-how-much-does-the-news-really-move-stocks-ce19c094f566)
+
+An empirical study of **118,694 financial headlines** on **20 US large-cap companies** across **eight GICS sectors**, 2018 to 2023.
+
 ## Key findings
 
 - **News days move about 53% more.** The typical abnormal move is 1.12% on news days against 0.73% on quiet days (mean |AR|; 16,494 news days and 2,285 quiet days, in months with news coverage). 18 of the 20 stocks show the same pattern.
-- **Good news minus bad news: +0.46% on day 0** (t = 12.7). Positive news days beat the factor model by about 0.23%, negative ones fall short by about 0.24%.
-- **No detectable drift afterwards.** Over days +1 to +4 the gap is −0.06% (t = −0.8), so the move happens on the day itself.
+- **Positive–negative news-day return gap: 0.46 percentage points on day 0** (t = 12.7). Positive news days beat the factor model by about 0.23%, negative ones fall short by about 0.24%.
+- **No detectable drift afterwards.** Over days +1 to +4 the gap is −0.06 percentage points (t = −0.8): no statistically significant continuation was detected over the following four trading days.
 - **The effect changes over time.** News days moved about 61% more than quiet days during COVID, the largest of any period, but only about 12% more in the AI boom, which isn't clearly different from quiet days (that period rests on 87 quiet days).
-- **A small day −1 effect** (+0.11%, t = 2.9). Headlines carry a date but no time, so this most likely reflects stories that broke the day before.
+- **A small day −1 effect** (+0.11%, t = 2.9). Headlines carry a date but no time, so this may reflect timestamp ambiguity or news reported after the price had already moved. Date-only headlines can't establish the precise timing of a move, or that the news caused it.
 
 ![Priced in](figures/priced_in.png)
 
@@ -33,7 +37,7 @@ For each news day, a Fama–French 3-factor model is fitted on the 252 trading d
 
 ## Governance
 
-[`governance/`](governance/) holds a data dictionary, 31 automated quality checks with a scorecard (24 pass; 7 fail only on documented issues), a 14-item issue log, data lineage and data-handling policies. The Power BI dashboard is [`governance/powerbi/QualityDashboard.pbip`](governance/powerbi/QualityDashboard.pbip); set its `ProjectFolder` parameter to your clone before refreshing ([steps](governance/powerbi_steps.md)).
+[`governance/`](governance/) holds a data dictionary, 31 automated data quality checks with a scorecard (24 passed, and 7 identified known, documented data limitations), a 14-item issue log, data lineage and data-handling policies. The Power BI dashboard is [`governance/powerbi/QualityDashboard.pbip`](governance/powerbi/QualityDashboard.pbip); set its `ProjectFolder` parameter to your clone before refreshing ([steps](governance/powerbi_steps.md)).
 
 ![Quality dashboard](governance/quality_dashboard.png)
 
