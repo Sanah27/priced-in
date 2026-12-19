@@ -2,6 +2,8 @@
 
 **Investigating news-driven abnormal returns in US large caps, 2018 to 2023**
 
+[Key findings](#key-findings) · [Method](#method-in-brief) · [Data](#data) · [Limitations](#limitations) · [Governance](#governance) · [Quick start](#quick-start)
+
 Does a news headline move a stock beyond what the market, size and value factors already explain? Or is the information priced in before anyone can trade on it?
 
 Read the full research write-up: [Priced In: How much does the news really move stocks?](https://medium.com/@sanah_27/priced-in-how-much-does-the-news-really-move-stocks-ce19c094f566)
@@ -10,11 +12,11 @@ An empirical study of **118,807 financial headlines** collected for **20 US larg
 
 ## Key findings
 
-- **News days move about 53% more.** The typical abnormal move is 1.12% on news days against 0.73% on quiet days (mean |AR|; 16,494 news days and 2,285 quiet days, in months with news coverage). 18 of the 20 stocks show the same pattern.
-- **Positive–negative news-day return gap: 0.46 percentage points on day 0** (t = 12.7). Positive news days beat the factor model by about 0.23%, negative ones fall short by about 0.24%.
+- **News days move about 53% more.** The typical abnormal move, measured as the mean absolute abnormal return (|AR|), is 1.12% on news days against 0.73% on quiet days. The comparison covers 16,494 news days and 2,285 quiet days in months with news coverage, and 18 of the 20 stocks show the same pattern.
+- **Positive minus negative news days: a gap of 0.46 percentage points on day 0** (t = 12.7). The average abnormal return is about +0.23% on positive news days and about −0.24% on negative ones.
 - **No detectable drift afterwards.** Over days +1 to +4 the gap is −0.06 percentage points (t = −0.8): no statistically significant continuation was detected over the following four trading days.
 - **The effect changes over time.** News days moved about 61% more than quiet days during COVID, the largest of any period, but only about 12% more in the AI boom, which isn't clearly different from quiet days (that period rests on 87 quiet days).
-- **A small day −1 effect** (+0.11%, t = 2.9). Headlines carry a date but no time, so this may reflect timestamp ambiguity or news reported after the price had already moved. Date-only headlines can't establish the precise timing of a move, or that the news caused it.
+- **A small day −1 effect** (+0.11 percentage points, t = 2.9). Headlines carry a date but no time, so this may reflect timestamp ambiguity or news reported after the price had already moved.
 
 ![Priced in](figures/priced_in.png)
 
@@ -24,16 +26,25 @@ All tables, figures and robustness checks: [docs/results.md](docs/results.md).
 
 ## Method in brief
 
-For each news day, a Fama–French 3-factor model is fitted on the 252 trading days from day −262 to day −11, leaving a gap so pre-event drift doesn't contaminate the betas. Its prediction gives the expected return on each of days −1 to +4, and the abnormal return is actual minus expected. Every trading day gets the same calculation, so news days can be compared with a baseline of quiet (no-news) days in the same covered months. Headlines are scored positive, negative or neutral with FinBERT to sign the news. Full method and price-data fixes: [docs/method.md](docs/method.md).
+1. For each news day, fit a Fama–French 3-factor model on the 252 trading days from day −262 to day −11. The gap keeps pre-event drift out of the betas.
+2. Use the model's prediction as the expected return on each of days −1 to +4.
+3. Abnormal return = actual return − expected return.
+4. Apply the same calculation to every trading day, so news days can be compared with a baseline of quiet (no-news) days in the same covered months.
+5. Score headlines positive, negative or neutral with FinBERT to sign the news.
 
-## Data and limits
+Full method and price-data fixes: [docs/method.md](docs/method.md).
+
+## Data
 
 - [FNSPID](https://huggingface.co/datasets/Zihan1004/FNSPID) (Dong, Fan & Peng, 2024): news headlines and daily prices
 - [Kenneth French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html): daily Fama–French factors
 - Yahoo Finance: prices for CSCO, BAC and META, where FNSPID's files are missing or end early
 - [FinBERT](https://huggingface.co/ProsusAI/finbert) (`ProsusAI/finbert`, pinned revision `0bc2ac1`): headline sentiment
 
-**Limits:** FNSPID's news has coverage gaps (for example, AAPL has no news before 2020, and JPM, BAC, JNJ, PFE, CSCO and META stop in mid-2020), and 99.7% of headline timestamps are date only. Details and the coverage audit: [docs/data_coverage.md](docs/data_coverage.md).
+## Limitations
+
+- **Coverage gaps.** FNSPID's news has gaps: for example, AAPL has no news before 2020, and JPM, BAC, JNJ, PFE, CSCO and META stop in mid-2020. Details and the coverage audit: [docs/data_coverage.md](docs/data_coverage.md).
+- **Date-only timestamps.** 99.7% of headline timestamps are date only. Date-only headlines can't establish the precise timing of a move, or that the news caused it.
 
 ## Governance
 
@@ -54,19 +65,25 @@ For each news day, a Fama–French 3-factor model is fitted on the 252 trading d
 
 ## Quick start
 
-Python 3.11, in five steps (full setup, including the separate FinBERT environment: [docs/setup.md](docs/setup.md)):
+Python 3.11, in five steps. Full setup, including the separate FinBERT environment: [docs/setup.md](docs/setup.md).
 
 ```bash
 # 1. Prices (~590 MB)
 huggingface-cli download Zihan1004/FNSPID Stock_price/full_history.zip --repo-type dataset --local-dir data/raw
 # 2. News: streams the FNSPID CSVs, keeps the 20 tickers, writes small parquet files
-python scripts/build_news_dataset.py --source nasdaq && python scripts/build_news_dataset.py --source external && python scripts/build_news_dataset.py --combine
+python scripts/build_news_dataset.py --source nasdaq
+python scripts/build_news_dataset.py --source external
+python scripts/build_news_dataset.py --combine
 # 3. Missing prices from Yahoo, then abnormal returns
-python scripts/fetch_supplementary_prices.py && python scripts/compute_event_returns.py
+python scripts/fetch_supplementary_prices.py
+python scripts/compute_event_returns.py
 # 4. Sentiment (in .venv-sentiment), then returns by news tone
-.venv-sentiment/Scripts/python scripts/score_sentiment.py && python scripts/sentiment_returns.py
+.venv-sentiment/Scripts/python scripts/score_sentiment.py
+python scripts/sentiment_returns.py
 # 5. Periods, figures and quality checks
-python scripts/compare_periods.py && python scripts/make_figures.py && python governance/quality_checks.py
+python scripts/compare_periods.py
+python scripts/make_figures.py
+python governance/quality_checks.py
 ```
 
 ## Citation
