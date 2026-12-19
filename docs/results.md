@@ -74,10 +74,10 @@ Positive minus negative news days, mean AR (t-statistic clustered by date):
 | | All headlines | Without "mover" headlines | Score relative to the ticker's average |
 |---|---:|---:|---:|
 | Day −1 | +0.11% (2.9) | +0.09% (2.2) | +0.05% (1.8) |
-| **Day 0** | **+0.47% (12.7)** | **+0.41% (10.8)** | **+0.31% (11.2)** |
+| **Day 0** | **+0.46% (12.7)** | **+0.41% (10.8)** | **+0.31% (11.2)** |
 | Days +1 to +4 | −0.06% (−0.8) | −0.06% (−0.8) | −0.04% (−0.7) |
 
-- **Without "mover" headlines.** Some headlines just report the price move ("Why Nvidia stock just jumped"), which would make tone follow returns rather than the other way round. Dropping titles that match "stock is up/down", "shares rise/fall/jump/…", "today" or "why … stock" removes 6,367 of 118,694 headlines (5.4%), and 84 news days had nothing else left. The day-0 gap only falls from 0.47% to 0.41%. The filter is rough: "today" also catches unrelated titles, and it removes some market-wide headlines.
+- **Without "mover" headlines.** Some headlines just report the price move ("Why Nvidia stock just jumped"), which would make tone follow returns rather than the other way round. Dropping titles that match "stock is up/down", "shares rise/fall/jump/…", "today" or "why … stock" removes 6,367 of 118,694 headlines (5.4%), and 84 news days had nothing else left. The day-0 gap only falls from 0.46% to 0.41%. The filter is rough: "today" also catches unrelated titles, and it removes some market-wide headlines.
 - **Relative to the ticker's average.** Each day's score minus that ticker's average score, so stocks whose coverage is always upbeat don't drive the result. The gap shrinks to 0.31%, partly because every day is now classed as above or below average, including days only slightly either side. The slope of AR on score is unchanged at about 0.6% per unit of score.
 
 The tables are in `data/processed/sentiment/` (`returns_by_tone.csv`, `returns_by_quintile.csv`, `regression.csv`, `robustness.csv`, `mover_filter.csv`).
@@ -88,13 +88,13 @@ The tables are in `data/processed/sentiment/` (`returns_by_tone.csv`, `returns_b
 
 ![Price-data repair](../figures/price_repair.png)
 
-**Apple trial run.** The method on a single event: actual vs Fama–French expected return, with the gap being the abnormal return.
+**Apple trial run.** The method on a single event: actual vs Fama–French expected return, with the gap being the abnormal return. This was the first experiment, and it fits the model on the 252 trading days immediately before the headline (ending the day before). The main study later added a gap: its window ends 11 trading days before the news day (days −262 to −11), so pre-event drift stays out of the betas. The chart and the example below are kept as they were run, so their numbers come from the original window.
 
 ![Apple trial run](../figures/aapl_trial.png)
 
 ### Example
 
-AAPL, event date 15 Dec 2023 (the notebook's first design: AR(1d) and CAR(5d)):
+AAPL, event date 15 Dec 2023 (the notebook's first design: estimation window of the 252 trading days ending the day before, AR(1d) and CAR(5d)):
 
 | Market β | SMB β | HML β | AR(1d) | CAR(5d) |
 |---:|---:|---:|---:|---:|
